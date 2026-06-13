@@ -1,0 +1,15 @@
+#cloud-config
+# Runs once on first boot. Installs Docker so the droplet is ready to run your app container.
+# (Pushing/running the image + nginx + HTTPS are in the deploy recipe — recipes/deploy-to-a-vps.md.)
+package_update: true
+package_upgrade: true
+packages:
+  - ca-certificates
+  - curl
+  - nginx
+runcmd:
+  # Docker (official convenience script)
+  - curl -fsSL https://get.docker.com | sh
+  - systemctl enable --now docker
+  # certbot for Let's Encrypt HTTPS (used in the deploy recipe)
+  - apt-get install -y certbot python3-certbot-nginx

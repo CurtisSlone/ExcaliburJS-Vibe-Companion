@@ -1,0 +1,131 @@
+# Enemy "AI" is geometry — and a speed just slower than yours
+
+> Idiom-reading reference, not a paste-this snippet. The technique, when to reach for it, the pitfall —
+> and where the build actually uses it.
+>
+> *Harvested from the Driftdelve build (the companion's worked example), 2026-06-13.*
+
+## The one idea
+
+Most enemy "AI" in a 2D action game is not AI. It's a couple of vector operations and a speed number tuned
+to be **just slower than the player's**. Chase, flee, patrol, "notice you, then come get you" — all of it
+is: *how far is the nearest target, and which way is it?* That's a distance check and a unit vector. No
+pathfinding, no state-machine-of-the-mind, and emphatically no model call (companion rule 3: hard-coded
+behaviour beats a model for anything deterministic, and steering is deterministic).
+
+What makes an enemy feel smart is almost never the cleverness of the decision. It's the **tuning** of three
+plain numbers — detection radius, chase speed, and recovery frames — which is exactly the stuff a model
+call would make worse: slower, non-deterministic, and impossible to unit-test.
+
+## The technique: two pure functions
+
+Everything the monster decides reduces to two pure, testable helpers — no engine, no RNG, no I/O:
+
+```ts
+// The nearest target within `radius`, or null if none is in range. (Compare squared distance
+// so there's no sqrt in the hot loop.) This is the whole "does it see a player?" decision.
+export function nearestWithin(from: Pt, points: Pt[], radius: number): Pt | null {
+  let best: Pt | null = null;
+  let bestSq = radius * radius;
+  for (const p of points) {
+    const dx = p.x - from.x, dy = p.y - from.y;
+    const sq = dx * dx + dy * dy;
+    if (sq <= bestSq) { bestSq = sq; best = p; }
+  }
+  return best;
+}
+
+// Unit vector pointing from `from` toward `to` (zero vector if they coincide).
+export function towards(from: Pt, to: Pt): Pt {
+  const dx = to.x - from.x, dy = to.y - from.y;
+  const len = Math.hypot(dx, dy);
+  return len === 0 ? { x: 0, y: 0 } : { x: dx / len, y: dy / len };
+}
+```
+
+The room glues them into the classic **wander-vs-chase**: each tick, ask `nearestWithin(monster, players,
+CHASE_RADIUS)`. Got a target? steer `towards` it at chase speed. Got `null`? drift at wander speed. That's
+the entire brain.
+
+```ts
+const target = nearestWithin(monster, players, MONSTER_CHASE_RADIUS);
+if (target) {
+  const dir = towards(monster, target);
+  monster.vx = dir.x * MONSTER_CHASE_SPEED;   // chase
+  monster.vy = dir.y * MONSTER_CHASE_SPEED;
+} else {
+  // drift: random heading at MONSTER_WANDER_SPEED (the room owns this randomness)
+}
+```
+
+`towards` also gives you **flee** for free — negate it. And **patrol** is `towards` a waypoint instead of a
+player. One unit-vector function, three behaviours.
+
+## The part that's actually the game: tuning
+
+The decision is trivial; the *feel* lives in three constants. From Driftdelve:
+
+```ts
+export const MONSTER_CHASE_RADIUS = 120; // px — closer than this and it gives chase
+export const MONSTER_WANDER_SPEED = 45;  // px/s drifting aimlessly
+export const MONSTER_CHASE_SPEED  = 110; // px/s hunting — DELIBERATELY < player's 160
+```
+
+- **Chase speed < player speed** is the load-bearing one. A monster that catches you with pure pursuit
+  isn't a threat, it's a death sentence — the run becomes unfair. Keep it slower so a chase is *tense but
+  escapable*; the player outruns it by committing to a direction. (Want it scary anyway? Make it faster but
+  give it a short re-acquire delay, or have it lose you outside the radius — don't just crank the speed.)
+- **Detection radius** decides how alert the dungeon feels. Small = you sneak; large = the room reacts as
+  you enter. It's a dial for tension per room, not a correctness knob.
+- **Post-hit invincibility frames (i-frames).** When a monster (or hazard) lands a bump, give the player a
+  brief window of no-damage. Without it, overlap = damage every tick = you lose three hearts in one frame
+  standing still. I-frames are what turn "instant unfair death" into "a hit, then a beat to react." This is
+  fairness, not polish.
+
+These are numbers you tune by **playing** (`workflows/playtest.md`), not by reasoning. Because the helpers
+are pure, you can also unit-test the *logic* (does it pick the nearest in range? does it return null when
+the radius is empty? is the steer a unit vector?) and tune the *numbers* by feel — the right division of
+labour.
+
+## When to reach for this
+
+- **Reach for geometry** for any arena/room-based enemy: top-down crawlers, twin-stick, bump-combat,
+  hazards that home in. If the enemy and target are in the same open space, distance + direction is the
+  whole solution. Most arena games never need anything more.
+- **Don't reach for a state machine** until the behaviour has genuinely distinct *modes* with transitions
+  (idle → alert → chase → search-last-seen → return). When it does, see
+  [`patterns/game/entity-fsm/`](../patterns/game/entity-fsm/) — but keep `nearestWithin`/`towards` as the
+  sensing layer *inside* each state. FSM for the modes, geometry for the steering.
+
+## The pitfall — and when you'd actually graduate to pathfinding
+
+The pitfall is **reaching past geometry too early**. Two flavours:
+
+1. **A model call for steering.** Never. It's slower, non-deterministic, can't be unit-tested, and a stray
+   output sends the monster through a wall. Steering is the textbook case of "don't use AI" (rule 3).
+2. **Pathfinding before you need it.** Real graph pathfinding (A*, Dijkstra) earns its keep in exactly one
+   situation: there are **walls between the monster and the target** and it must *route around* them. Naive
+   `towards` walks the monster straight into a wall and it sticks there, looking dumb. *That's* the signal.
+
+   Until then — open rooms, short sightlines, doorways the player and monster share — `towards` plus simple
+   collision sliding is enough and far cheaper. When you do graduate, the algorithm reference has it:
+   model the walkable tiles as a graph and run `graph/dijkstra` (cf. the official `sample-pathfinding`) —
+   see `reference/typescript-examples/SUGGESTIONS.md`. But reach for it because the monster is visibly
+   stuck on walls, not because pathfinding sounds more "real." Most arena games never cross that line.
+
+## Where the build uses it
+
+- `server/src/sim/monster.ts` — `nearestWithin` and `towards`, plus the three tuning constants. Pure on
+  purpose: the room owns the wander randomness and the integration; these are the deterministic decisions.
+- The wander-vs-chase glue and i-frame handling live in the Colyseus room
+  (`server/src/rooms/DungeonRoom.ts`), which calls these helpers each simulation tick.
+
+## Related
+
+- [`patterns/game/entity-fsm/`](../patterns/game/entity-fsm/) — when behaviour needs real modes; geometry
+  becomes the sensing layer inside each state.
+- [`reference/principles-from-the-build.md`](principles-from-the-build.md) — "prefer deterministic code"
+  and "the server owns truth" (enemy positions are server-side; clients render them).
+- Algorithm reference: `reference/typescript-examples/SUGGESTIONS.md` → `graph/dijkstra` for the
+  graduate-to-pathfinding case.
+- Workflow: `workflows/playtest.md` — how you actually tune the three numbers (feel beats green checks).

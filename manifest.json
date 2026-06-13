@@ -1,0 +1,293 @@
+{
+  "$comment": "The companion's routing brain + docs index. CLAUDE.md reads this to route an intent to the right pattern/snippet/recipe, and to find the official doc to fetch for authoritative API details. Markdown content stays human-readable; this is the one structured file.",
+
+  "meta": {
+    "name": "Vibe Engineering Game Companion",
+    "tier": "free",
+    "vertical": "browser-games",
+    "tagline": "Vibe coding gets you a demo. Vibe Engineering gets you a product you own.",
+    "skool_url": "https://www.skool.com/vibe-engineering-9169",
+    "schema_version": 1,
+    "router": "ROUTING.md",
+    "routing_note": "ROUTING.md is the canonical, readable dispatch map (request -> files). The 'routing' and 'workflows' arrays below are the structured mirror; keep them in sync with ROUTING.md. Lessons are NOT mirrored in this companion - they live on Skool (companion-first); rule 10 cites them by classroom/module."
+  },
+
+  "stack": [
+    { "id": "excalibur",  "name": "Excalibur.js",  "docs": ["https://excaliburjs.com/docs/", "https://excaliburjs.com/api"] },
+    { "id": "excalibur-tiled", "name": "@excaliburjs/plugin-tiled", "docs": ["https://github.com/excaliburjs/excalibur-tiled"] },
+    { "id": "tiled",      "name": "Tiled map editor", "docs": ["https://doc.mapeditor.org/"] },
+    { "id": "colyseus",   "name": "Colyseus",      "docs": ["https://docs.colyseus.io/", "https://docs.colyseus.io/state/schema/"] },
+    { "id": "typescript", "name": "TypeScript",    "docs": ["https://www.typescriptlang.org/docs/"] },
+    { "id": "vite",       "name": "Vite",          "docs": ["https://vite.dev/guide/"] },
+    { "id": "tailwind",   "name": "Tailwind CSS",  "docs": ["https://tailwindcss.com/docs"] },
+    { "id": "hono",       "name": "Hono",          "docs": ["https://hono.dev/docs/"] },
+    { "id": "zod",        "name": "Zod",           "docs": ["https://zod.dev/"] },
+    { "id": "postgres",   "name": "PostgreSQL",    "docs": ["https://www.postgresql.org/docs/"] },
+    { "id": "drizzle",    "name": "Drizzle ORM",   "docs": ["https://orm.drizzle.team/docs/overview"] },
+    { "id": "drizzle-zod", "name": "drizzle-zod",  "docs": ["https://orm.drizzle.team/docs/zod"] },
+    { "id": "better-auth", "name": "better-auth",  "docs": ["https://www.better-auth.com/docs", "https://www.better-auth.com/docs/adapters/drizzle"] },
+    { "id": "hono-zod-validator", "name": "@hono/zod-validator", "docs": ["https://hono.dev/docs/guides/validation"] },
+    { "id": "hono-zod-openapi", "name": "@hono/zod-openapi", "docs": ["https://github.com/honojs/middleware/tree/main/packages/zod-openapi"] },
+    { "id": "hono-node-server", "name": "@hono/node-server", "docs": ["https://github.com/honojs/node-server"] },
+    { "id": "node-postgres", "name": "pg (node-postgres)", "docs": ["https://node-postgres.com/"] },
+    { "id": "ollama",     "name": "Ollama",        "docs": ["https://github.com/ollama/ollama/blob/main/docs/api.md"] },
+    { "id": "vitest",     "name": "Vitest",        "docs": ["https://vitest.dev/guide/"] },
+    { "id": "docker",     "name": "Docker",        "docs": ["https://docs.docker.com/"] },
+    { "id": "terraform",  "name": "Terraform",     "docs": ["https://developer.hashicorp.com/terraform/docs", "https://registry.terraform.io/providers/digitalocean/digitalocean/latest/docs"] },
+    { "id": "digitalocean", "name": "DigitalOcean", "docs": ["https://docs.digitalocean.com/"] },
+    { "id": "pnpm",       "name": "pnpm",          "docs": ["https://pnpm.io/motivation"] },
+    { "id": "biome",      "name": "Biome",         "docs": ["https://biomejs.dev/guides/getting-started/"] },
+    { "id": "node",       "name": "Node.js",       "docs": ["https://nodejs.org/docs/latest/api/"] },
+    { "id": "git",        "name": "Git",           "docs": ["https://git-scm.com/doc"] }
+  ],
+
+  "journey": {
+    "$comment": "The master build spine. Full detail + per-stage documentation substeps live in recipes/00-ship-a-game.md. Triggers like 'build a game' / 'what's next?' route here; resume at the student's current stage. Worked example: top-down multiplayer arena with a dungeon-master AI.",
+    "master_recipe": "recipes/00-ship-a-game.md",
+    "triggers": ["build a game", "make a game", "start a new game", "what's next", "where am I", "next step"],
+    "docs_convention": "Each stage updates a living doc in the student's docs/ folder, generated from real code. Skeletons in docs-templates/. See CLAUDE.md rule 6.",
+    "stages": [
+      { "n": 0, "name": "Set up the workbench", "kind": "prerequisite", "depends_on": [], "script": "setup/setup-workbench.sh", "verify": "setup/setup-workbench.sh --check", "doc": null },
+      { "n": 1, "name": "Define the game", "kind": "design", "depends_on": [], "doc": "docs/README.md (core loop + not-list)", "skool": "full-stack/spec thinking applies; games lesson TBD" },
+      { "n": 2, "name": "Scaffold the skeleton", "kind": "build", "depends_on": [1], "script": "scaffold/scaffold-skeleton.sh", "produces": "pnpm monorepo (game: Vite+Excalibur+TS, server: Colyseus+Hono, Postgres, docs/, assets/)", "doc": "docs/architecture.md", "doc_template": "docs-templates/architecture.md", "note": "Scaffold script is being adapted from the SaaS version (see PLAN); until it lands, scaffold by hand from stack.md." },
+      { "n": 3, "name": "The core loop", "kind": "build", "depends_on": [2], "load": ["workflows/playtest.md"], "doc": "docs/game-design.md", "note": "Fun before features (rule 11). Simulation as pure functions; Actors render." },
+      { "n": 4, "name": "Scenes & assets", "kind": "build", "depends_on": [3], "recipe": "recipes/manage-assets.md", "script": "scaffold/sort-assets.sh", "doc": "docs/architecture.md (scene map appended)" },
+      { "n": 5, "name": "Persistence & auth", "kind": "build", "depends_on": [2], "pattern": ["patterns/backend/session-auth-better-auth/", "patterns/database/drizzle-schema-and-migration/", "patterns/backend/validated-hono-route/"], "suggestions": "patterns/database/data-modeling-suggestions.md", "doc": "docs/data-model.md + docs/api.md + docs/auth.md", "doc_template": "docs-templates/data-model.md" },
+      { "n": 6, "name": "The multiplayer room", "kind": "build", "depends_on": [3, 5], "docs_ids": ["colyseus"], "doc": "docs/architecture.md (room/state-sync diagram)", "note": "Colyseus room + schema-state + WS-handshake auth pattern is being built (see PLAN). Until it lands: rule 9 - official Colyseus docs, first principles." },
+      { "n": 7, "name": "The AI feature", "kind": "build", "optional": true, "ceiling": true, "depends_on": [3], "snippet": "snippets/ai/ollama-client.ts", "pattern": "patterns/ai/local-ai-classify/", "doc": "docs/ai-feature.md (prompt + legal actions + measured invalid-action rate)", "doc_template": "docs-templates/ai-feature.md" },
+      { "n": 8, "name": "Juice & HUD", "kind": "build", "depends_on": [3], "load": ["reference/ui-ux-principles.md"], "doc": "docs/game-design.md (feel notes)" },
+      { "n": 9, "name": "Package & deploy", "kind": "ship", "depends_on": [6], "recipe": "recipes/deploy-to-a-vps.md", "pattern": "patterns/deploy/", "doc": "docs/deployment.md", "doc_template": "docs-templates/deployment.md", "note": "Adds the nginx WebSocket-upgrade block for the Colyseus path." },
+      { "n": 10, "name": "Iterate", "kind": "loop", "depends_on": [9], "recipe": "recipes/add-a-resource-end-to-end.md", "load": ["workflows/playtest.md"], "doc": "docs/CHANGELOG.md + regenerated diagrams" }
+    ]
+  },
+
+  "learning_log": {
+    "$comment": "Learn-as-you-go (CLAUDE.md rule 10): when an answer's ground truth is a school lesson area, log date/topic-key/question to the file. At `threshold` entries on one topic with no SUGGESTED marker, suggest the Skool lesson once, then mark SUGGESTED. Answer first, suggest after. Lessons are on Skool (not mirrored here).",
+    "file": "LEARNING-LOG.md",
+    "threshold": 3,
+    "topic_keys": "Skool classroom/module names (e.g. foundations/debugging, hosting-ops/dns, ai-infra-basics/prompting)"
+  },
+
+  "workflows": {
+    "$comment": "Operational runbooks the companion RUNS. CLAUDE.md rule 7: run the relevant one before claiming done. playtest.md is the games-specific feel gate (rule 11).",
+    "index_file": "workflows/README.md",
+    "items": [
+      { "id": "build", "file": "workflows/build.md", "when": "after code changes; before 'done'", "triggers": ["build", "typecheck", "compile", "lint"] },
+      { "id": "test", "file": "workflows/test.md", "when": "after changing simulation logic", "triggers": ["run tests", "test", "smoke test"] },
+      { "id": "playtest", "file": "workflows/playtest.md", "when": "after anything the player touches; the rule-11 gate", "triggers": ["playtest", "is it fun", "does it feel good", "test the game"] },
+      { "id": "run-local", "file": "workflows/run-local.md", "when": "start the game locally", "triggers": ["run locally", "start the game", "dev server"] },
+      { "id": "containerize-and-test", "file": "workflows/containerize-and-test.md", "when": "before deploy - test the prod image", "triggers": ["run the container", "test the image", "docker test"] },
+      { "id": "security-check", "file": "workflows/security-check.md", "when": "before deploy / on request", "triggers": ["security check", "is this safe", "secrets", "audit"] },
+      { "id": "db-migrate", "file": "workflows/db-migrate.md", "when": "after changing schema.ts", "triggers": ["migrate", "migration", "schema change"] },
+      { "id": "pre-commit", "file": "workflows/pre-commit.md", "when": "before every commit", "triggers": ["before commit", "pre-commit", "commit gate"] },
+      { "id": "pre-deploy", "file": "workflows/pre-deploy.md", "when": "before shipping", "triggers": ["before deploy", "ready to ship", "deploy gate"] },
+      { "id": "verify-change", "file": "workflows/verify-change.md", "when": "after any change worth confirming", "triggers": ["verify", "does it work", "confirm it works"] },
+      { "id": "verify-server-logic", "file": "workflows/verify-server-logic.md", "when": "after changing authoritative server/sim logic; prove it with a scripted client", "triggers": ["verify the server", "does the server logic work", "headless verify", "test the room", "scripted client"] },
+      { "id": "self-correct", "file": "workflows/self-correct.md", "when": "a companion scaffold/recipe/snippet/pattern fails", "triggers": ["it failed", "doesn't work", "errored", "the snippet is broken"] },
+      { "id": "rollback", "file": "workflows/rollback.md", "when": "fixes are spiralling / made it worse", "triggers": ["it got worse", "going in circles", "undo", "revert"] },
+      { "id": "report-companion-issue", "file": "workflows/report-companion-issue.md", "when": "a companion file itself was wrong/outdated", "triggers": ["the companion is wrong", "outdated snippet", "report this"] }
+    ],
+    "self_correction": {
+      "note": "When a companion-provided step fails: self-correct.md diagnoses + classifies (student-divergence -> fix their code | companion-bug -> fix the companion FILE in place, preserve provenance, log to CHANGES.local.md, report upstream | real Free limit -> surface). Governed by CLAUDE.md rule 8. Never fix by weakening.",
+      "local_change_log": "CHANGES.local.md"
+    }
+  },
+
+  "routing": [
+    {
+      "intent": "first-run onboarding (set me up)",
+      "triggers": ["set me up", "get me started", "onboard me", "I'm new", "first time", "I have nothing installed"],
+      "load": ["setup/onboarding.md"],
+      "note": "Guide them through: machine install (setup-workbench.sh) -> GitHub account -> DigitalOcean account + API token. One step at a time, never ask for secrets in chat. Then hand off to the journey."
+    },
+    {
+      "intent": "set up or change the database schema (saves, players, scores)",
+      "triggers": ["schema", "new table", "migration", "saves", "leaderboard", "player data", "high score"],
+      "load": ["patterns/database/drizzle-schema-and-migration/", "patterns/database/data-modeling-suggestions.md"],
+      "docs": ["drizzle", "postgres"],
+      "note": "Same idioms as the SaaS worked example: players/saves/scores instead of users/tasks. Scores are written by the SERVER, never accepted from the client. Drift watch: guilds/clans/roles -> out-of-scope.md."
+    },
+    {
+      "intent": "add authentication / login / protect routes",
+      "triggers": ["auth", "login", "sign up", "sign in", "session", "requireUser", "protect this route"],
+      "load": ["patterns/backend/session-auth-better-auth/"],
+      "docs": ["hono", "drizzle", "better-auth"],
+      "note": "Sessions for REST and the WebSocket handshake (one auth story). OAuth/2FA/guild roles are Premium (out-of-scope.md). Auth UI is plain DOM + Tailwind (no React)."
+    },
+    {
+      "intent": "add or change an API endpoint",
+      "triggers": ["add an endpoint", "new route", "API for", "leaderboard API", "validate request body"],
+      "load": ["patterns/backend/validated-hono-route/", "snippets/frontend/typed-fetch-client.ts"],
+      "docs": ["hono", "zod"]
+    },
+    {
+      "intent": "call the API from the game",
+      "triggers": ["fetch", "call the API", "load the leaderboard", "submit a score"],
+      "load": ["snippets/frontend/typed-fetch-client.ts"],
+      "docs": []
+    },
+    {
+      "intent": "file assets / manage assets",
+      "triggers": ["sort my assets", "file my assets", "I added sprites", "I added images", "sounds", "fonts", "where do my assets go"],
+      "load": ["recipes/manage-assets.md", "scaffold/sort-assets.sh"],
+      "note": "The project has an assets/ inbox. Run scaffold/sort-assets.sh (mechanical), then apply judgment per recipes/manage-assets.md."
+    },
+    {
+      "intent": "scaffold a new project skeleton",
+      "triggers": ["scaffold", "new project", "set up the game", "wire up the stack", "create the skeleton"],
+      "load": ["scaffold/scaffold-skeleton.sh", "scaffold/README.md", "stack.md"],
+      "docs": ["vite", "excalibur", "colyseus"],
+      "note": "Stage 2. The script is being adapted from the SaaS scaffold (see PLAN) - until it lands, scaffold by hand from stack.md with the student."
+    },
+    {
+      "intent": "multiplayer / rooms / state sync",
+      "triggers": ["multiplayer", "room", "lobby", "other players", "state sync", "websocket", "colyseus"],
+      "load": ["stack.md"],
+      "docs": ["colyseus"],
+      "note": "Stage 6. The Colyseus room pattern is being built (see PLAN). Until it lands: rule 9 - fetch the official Colyseus docs, keep the principle fixed: the server owns the truth, clients send intents, every intent validated."
+    },
+    {
+      "intent": "need an algorithm (pathfinding, top-N, procedural) / a TypeScript idiom",
+      "triggers": ["pathfinding", "shortest path", "sort", "search algorithm", "data structure", "procedural", "how do generics work"],
+      "load": ["reference/typescript-examples/SUGGESTIONS.md", "reference/typescript-idioms/README.md"],
+      "prompt": "reference/typescript-examples/adapt.prompt.md",
+      "note": "Reference, not build material. dijkstra/graph files cover pathfinding on node graphs; default to native Array/Map/Set. Consult SUGGESTIONS.md proactively when a mechanic smells algorithmic; OFFER one match."
+    },
+    {
+      "intent": "run a model locally / AI feature (NPC dialogue, encounter picking)",
+      "triggers": ["Ollama", "local model", "NPC dialogue", "AI picks", "AI decides", "classify", "dungeon master"],
+      "load": ["snippets/ai/ollama-client.ts", "patterns/ai/local-ai-classify/"],
+      "docs": ["ollama"],
+      "note": "All AI calls go through the server-side gateway: keys, rate limits, and token budgets live on the server, never in the browser. Deterministic behavior stays plain code (rule 3)."
+    },
+    {
+      "intent": "AI output is unreliable / breaks the game (the Free-tier ceiling)",
+      "triggers": ["invalid action", "breaks character", "broken JSON", "unreliable output", "works most of the time", "spawned something that doesn't exist"],
+      "load": ["patterns/ai/local-ai-classify/README.md", "out-of-scope.md"],
+      "ceiling": true,
+      "note": "This is the Free-tier ceiling. Follow CLAUDE.md rule 5: measure the invalid-action rate first, acknowledge the structural limit, give the honest sketch (generative action over generative text), name Premium's action chain pattern. Do NOT teach the pattern."
+    },
+    {
+      "intent": "generate API docs / OpenAPI from Hono",
+      "triggers": ["openapi", "swagger", "api docs", "document my api"],
+      "load": ["reference/hono-openapi-notes.md"],
+      "docs": ["hono", "zod"]
+    },
+    {
+      "intent": "deploy to a server",
+      "triggers": ["deploy", "ship it", "put it online", "VPS", "droplet"],
+      "load": ["recipes/deploy-to-a-vps.md", "patterns/deploy/"],
+      "docs": ["terraform", "digitalocean", "docker"],
+      "note": "Adds the nginx WebSocket-upgrade block so the Colyseus path works through the proxy."
+    },
+    {
+      "intent": "set up my dev environment / verify my machine",
+      "triggers": ["set up my machine", "install the tools", "what do I need installed", "is my machine ready"],
+      "load": ["setup/setup-workbench.sh", "setup/README.md"],
+      "docs": ["pnpm", "docker"]
+    },
+    {
+      "intent": "asking for something beyond Free (netcode depth, scaling, guilds, payments, email, jobs, CI/CD)",
+      "triggers": ["rollback netcode", "client prediction", "scale the rooms", "anti-cheat", "guild", "clan", "roles", "oauth", "sign in with google", "payments", "stripe", "sell skins", "send email", "daily reset", "background job", "CI/CD", "Steam", "native app"],
+      "load": ["out-of-scope.md"],
+      "note": "Decline cleanly per out-of-scope.md: acknowledge, give the honest sketch, name the Premium destination. Do NOT scaffold Premium territory."
+    }
+  ],
+
+  "index": {
+    "$comment": "Everything enumerated; lessons are NOT here (Skool, companion-first). The 'pending' list is the build queue - see the project PLAN for harvest sources.",
+    "lessons": {
+      "note": "Companion-first: lessons live on Skool (meta.skool_url). lessons/README.md explains. Rule 10 cites classrooms by name.",
+      "index_file": "lessons/README.md"
+    },
+    "snippets": [
+      { "path": "snippets/frontend/typed-fetch-client.ts", "title": "Typed fetch client (game -> REST API)", "stack": ["typescript"], "prompt": "snippets/frontend/typed-fetch-client.prompt.md", "origin": "original" },
+      { "path": "snippets/backend/env.ts", "title": "Zod env validation (validate at startup)", "stack": ["zod"], "origin": "common practice, authored" },
+      { "path": "snippets/backend/cors.ts", "title": "CORS for Hono (cross-origin only)", "stack": ["hono"], "origin": "common practice, authored" },
+      { "path": "snippets/backend/logger.ts", "title": "Structured logging (pino)", "stack": ["pino"], "origin": "common practice, authored" },
+      { "path": "snippets/ai/ollama-client.ts", "title": "Ollama client (local model)", "stack": ["ollama"], "origin": "common practice, authored" },
+      { "path": "snippets/game/server-bootstrap.ts", "title": "Hono + Colyseus on one port (server bootstrap)", "stack": ["colyseus", "hono"], "prompt": "snippets/game/server-bootstrap.prompt.md", "origin": "harvested from the Driftdelve build" },
+      { "path": "snippets/game/state-render-mirror.ts", "title": "Mirror Colyseus state -> Excalibur Actors (client renders, never owns)", "stack": ["excalibur", "colyseus"], "prompt": "snippets/game/state-render-mirror.prompt.md", "origin": "harvested from the Driftdelve build" },
+      { "path": "snippets/game/aabb-collision.ts", "title": "AABB overlap + slide resolution (server-side, top-down)", "stack": ["typescript"], "prompt": "snippets/game/aabb-collision.prompt.md", "origin": "harvested from the Driftdelve build" },
+      { "path": "snippets/game/state-machine.ts", "title": "Tiny typed finite state machine (base)", "stack": ["typescript"], "prompt": "snippets/game/state-machine.prompt.md", "origin": "authored from the Driftdelve build" },
+      { "path": "snippets/game/direction-queue.ts", "title": "Most-recent-direction-wins input (4-direction movement feel)", "stack": ["excalibur"], "prompt": "snippets/game/direction-queue.prompt.md", "origin": "authored; technique studied from a P2P top-down demo, re-implemented clean" }
+    ],
+    "patterns": [
+      { "path": "patterns/backend/validated-hono-route/", "title": "Validated, owner-scoped Hono route (leaderboards/saves)", "stack": ["hono", "zod", "drizzle"], "prompt": "patterns/backend/validated-hono-route/adapt.prompt.md", "origin": "original" },
+      { "path": "patterns/database/drizzle-schema-and-migration/", "title": "Drizzle schema + migration", "stack": ["drizzle", "postgres", "zod"], "prompt": "patterns/database/drizzle-schema-and-migration/adapt.prompt.md", "origin": "idioms adapted from sxpress-api (ISC)", "stage": 5 },
+      { "path": "patterns/backend/session-auth-better-auth/", "title": "Session auth (better-auth) + requireUser (REST + WS handshake)", "stack": ["hono", "better-auth", "drizzle"], "prompt": "patterns/backend/session-auth-better-auth/adapt.prompt.md", "origin": "shape informed by ts-backend-harness; original code", "stage": 5 },
+      { "path": "patterns/backend/hono-app-setup/", "title": "Hono app setup (entry + error/404 handler)", "stack": ["hono"], "origin": "common practice, authored" },
+      { "path": "patterns/deploy/", "title": "Deploy: Dockerfiles + Terraform droplet + nginx (+ WS upgrade)", "stack": ["docker", "terraform", "digitalocean"], "origin": "authored; TF informed by MIT/Apache DO sources", "stage": 9 },
+      { "path": "patterns/ai/local-ai-classify/", "title": "Prompt-only AI selection, measured (THE CEILING harness)", "stack": ["ollama", "zod"], "origin": "authored", "stage": 7, "ceiling": true },
+      { "path": "patterns/game/core-loop/", "title": "Core loop: pure-function simulation + vitest, composed by the room tick", "stack": ["excalibur", "vitest"], "origin": "harvested from the Driftdelve build", "stage": 3 },
+      { "path": "patterns/game/html-hud/", "title": "HTML HUD overlay (DOM + Tailwind over the canvas, no React)", "stack": ["tailwind"], "origin": "harvested from the Driftdelve build", "stage": 4 },
+      { "path": "patterns/game/entity-fsm/", "title": "Entity + run-lifecycle state machines (server-side)", "stack": ["typescript"], "origin": "authored from the Driftdelve build", "stage": 3 },
+      { "path": "patterns/game/input-controller/", "title": "Input controller: raw input -> named intents (sent to the server)", "stack": ["excalibur"], "origin": "authored from the Driftdelve build", "stage": 3 },
+      { "path": "patterns/game/difficulty-director/", "title": "Difficulty director: weighted-rule content selection (the no-AI 'AI Director')", "stack": ["typescript"], "origin": "harvested from the Driftdelve build", "stage": 7 },
+      { "path": "patterns/multiplayer/colyseus-room/", "title": "Authoritative Colyseus room: schema state + intent validation + fixed tick", "stack": ["colyseus"], "origin": "harvested from the Driftdelve build", "stage": 6 },
+      { "path": "patterns/multiplayer/client-integration/", "title": "Join + render from an Excalibur scene (camera follow, no client prediction)", "stack": ["excalibur", "colyseus"], "origin": "harvested from the Driftdelve build", "stage": 6 },
+      { "path": "patterns/game/animated-sprite/", "title": "Animated, directional sprites (idle/walk per facing; animation is presentation)", "stack": ["excalibur"], "origin": "authored; technique studied from a P2P top-down demo, re-implemented clean", "stage": 4 }
+    ],
+    "pending_patterns": {
+      "$comment": "The build queue - these do not exist yet; ROUTING falls back to official docs (rule 9) until they land. Several items were filled on 2026-06-13 by harvesting the Driftdelve build (see PLAN 'Harvested' + reference/principles-from-the-build.md); those moved into the built `patterns` list above. Remaining queue:",
+      "queue": [
+        "patterns/game/excalibur-scene-structure/ (Engine + scene flow: menu -> game -> game-over)",
+        "patterns/game/tiled-map/ (plugin-tiled load + collision layer)",
+        "patterns/multiplayer/ws-session-auth/ (better-auth session checked on the WS handshake)",
+        "patterns/ai/ai-gateway/ (server-side keys, rate limit, token budget per session)",
+        "patterns/ai/npc-dialogue/ (persona-constrained chat via the gateway)",
+        "patterns/ai/encounter-picker/ (the games ceiling: closed-list selection, measured - adapts local-ai-classify; the procedural sibling shipped as patterns/game/difficulty-director/)",
+        "snippets/game/ juice helpers (screen shake, hit flash, sound on event - distinct from the harvested server/sim snippets that landed)",
+        "scaffold/scaffold-skeleton.sh adaptation (game/ + server/ instead of web/ + server/)",
+        "docs-templates/game-design.md",
+        "reference/typescript-examples/SUGGESTIONS.md game-tuning (pathfinding/procedural rows)"
+      ]
+    },
+    "recipes": [
+      { "path": "recipes/00-ship-a-game.md", "title": "Ship a Game (the master journey)", "master": true },
+      { "path": "recipes/add-a-resource-end-to-end.md", "title": "Add a data-backed feature end to end (DB -> API -> game)" },
+      { "path": "recipes/manage-assets.md", "title": "Manage assets (asset inbox -> game)" },
+      { "path": "recipes/deploy-to-a-vps.md", "title": "Deploy to a VPS (Docker + Terraform + nginx + HTTPS)" }
+    ],
+    "scripts": [
+      { "path": "setup/setup-workbench.sh", "stage": 0, "purpose": "install the machine toolchain (Node, pnpm, Docker, git, VSCode, direnv)" },
+      { "path": "scaffold/scaffold-skeleton.sh", "stage": 2, "purpose": "stand up the bare project skeleton (being adapted for game/ + server/ - see PLAN)" },
+      { "path": "scaffold/sort-assets.sh", "stage": "any", "purpose": "file assets from the assets/ inbox into the game (mechanical)" },
+      { "path": "sync-check.py", "stage": "any", "purpose": "verify the companion's own internal consistency - run after any Case-B companion edit; founder runs it before each release" }
+    ],
+    "reference": {
+      "$comment": "Reference reading, NOT build material.",
+      "typescript_idioms": {
+        "dir": "reference/typescript-idioms/",
+        "curated": ["generic-class.ts", "interface-as-contract.ts"],
+        "origin": "the-algorithms (MIT)"
+      },
+      "typescript_examples": {
+        "dir": "reference/typescript-examples/",
+        "index_file": "reference/typescript-examples/README.md",
+        "suggestions_file": "reference/typescript-examples/SUGGESTIONS.md",
+        "prompt": "reference/typescript-examples/adapt.prompt.md",
+        "count": 105,
+        "origin": "the-algorithms (MIT), verbatim",
+        "note": "Games-relevant: graph/dijkstra (pathfinding on node graphs), data_structures (heap for spawn priority, disjoint_set for grouping), shuffle_array (fair loot), search/sorts. SUGGESTIONS.md to be game-tuned (see PLAN)."
+      },
+      "hono_openapi_notes": {
+        "file": "reference/hono-openapi-notes.md",
+        "note": "How to generate OpenAPI from the Hono REST API. Lead with @hono/zod-openapi."
+      },
+      "ui_ux_principles": {
+        "file": "reference/ui-ux-principles.md",
+        "note": "Applies to HUD, menus, and lobby screens (Stage 8). Pre-flight checklist before calling a screen done. HUD is plain DOM + Tailwind - no React in the game package."
+      }
+    },
+    "doc_templates": [
+      { "path": "docs-templates/data-model.md", "fills": "docs/data-model.md", "stage": 5 },
+      { "path": "docs-templates/architecture.md", "fills": "docs/architecture.md", "stage": 2 },
+      { "path": "docs-templates/auth.md", "fills": "docs/auth.md", "stage": 5 },
+      { "path": "docs-templates/api.md", "fills": "docs/api.md", "stage": 5 },
+      { "path": "docs-templates/ai-feature.md", "fills": "docs/ai-feature.md", "stage": 7 },
+      { "path": "docs-templates/deployment.md", "fills": "docs/deployment.md", "stage": 9 },
+      { "path": "docs-templates/CHANGELOG.md", "fills": "docs/CHANGELOG.md", "stage": 10 }
+    ]
+  }
+}
