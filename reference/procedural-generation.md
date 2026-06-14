@@ -164,6 +164,30 @@ this *engineering* instead of hope.
 - `server/src/sim/chunks.test.ts` — the flood-fill across 50 seeds, the symmetry check, the variety check,
   and the constrained-stays-connected check across 40 seeds.
 
+## A second instance — a value-noise overworld (Warlord)
+
+Same discipline, a different generator. Warlord's overworld isn't a maze — it's **value-noise** (fbm)
+thresholded into water / grass / rock, with trees scattered on grass. Noise has no notion of "the doorway
+must be reachable," so a lake can wall off a cave entrance. The guarantee-then-verify shape still applies:
+
+- **Guarantee by construction:** after generating, **clear a disc** at the spawn and at every portal, then
+  **carve an L-shaped corridor** connecting spawn → each portal. Now nothing important can be walled off,
+  by construction — not by luck.
+- **Verify across seeds:** flood-fill from spawn over walkable tiles and assert **every portal is reached**,
+  across 40 seeds. (Same test shape as the maze, different generator.)
+
+And the idea that makes the generated map *trustworthy* once it exists:
+
+> **One source of truth for "the map."** The server generates the terrain, keeps it as a **row-major
+> string**, and **syncs that string**. The client renders it; the server collides against it
+> (`snippets/game/tilemap-collision.ts`). The thing you *see* is the thing that *blocks* you, by
+> construction — no second copy of the map on the client, no client/server drift. Generate on the server,
+> sync the artifact, never re-generate the "same" world on the client.
+
+Where Warlord does it: `server/src/world/terrain.ts` (`generateOverworld` — noise + `clearDisc` + `carve`)
+and `terrain.test.ts` (variety + the across-seeds reachability flood-fill). Pairs with
+`patterns/game/world-areas/` (the portals it guarantees reachable).
+
 ## Related
 
 - This maps to the companion's **algorithm reference**: the graph / spanning-tree (randomized Kruskal) and

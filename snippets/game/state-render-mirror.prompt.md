@@ -27,6 +27,10 @@ Run this with your assistant to graft `state-render-mirror.ts` into your Excalib
   Watch the Map sizes over a minute of play — they should track the server's counts, not grow forever.
 - **Each collection has its own persistent Map.** A Map declared inside the render loop re-creates every
   Actor every frame (flicker + leak). They must live outside the loop.
-- **Positions snap to the server.** This is deliberate — there's no interpolation/prediction here (that's
-  out of scope; see `patterns/multiplayer/client-integration/`). If movement looks too jittery, the fix is
-  server tick rate, not client prediction.
+- **Incidental entities snap to the server** (`syncEntities`) — deliberate. But the **local player + the
+  camera** should be SMOOTHED, or the world visibly steps at the patch rate (obvious on a 120/240Hz monitor).
+  Use `setPatchRate(1000/60)` on the server **and** `smoothFollow(actor, pos, easeFactor(engine.clock.elapsed(),
+  80))` on the client, then point the camera at the eased position via `clampedCameraPos(...)`. This is
+  presentation smoothing toward *known past* positions — NOT client-side **prediction** (extrapolating ahead),
+  which is the out-of-scope netcode (`patterns/multiplayer/client-integration/`). If it still looks jittery,
+  the fix is the patch rate + the time-based ease, not prediction.

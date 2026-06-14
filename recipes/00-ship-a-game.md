@@ -50,6 +50,9 @@ finish, big enough to hit every stage. Swap in your own game; the stages don't c
   Rule 11: no inventory, no skill tree, no settings menu until this stage's verify passes.
 - **Architecture rule:** simulation as pure functions, Actors render the result — that's what makes the
   logic testable (`workflows/test.md`).
+- **Combat loop?** If your mechanic is fighting: ✅ `patterns/game/melee-combat/` (attacks as a
+  windup→strike→recover phase machine, interruptible, server-authoritative) + `reference/enemy-ai-as-geometry.md`
+  (the chasing/stalking foe — geometry + a mood FSM, no AI call). Tune the feel in `workflows/playtest.md`.
 - **Documentation (automatic):** `docs/game-design.md` — the loop, the mechanic, the fail state.
 - **Verify:** `workflows/playtest.md` — a stranger plays 60 seconds without instructions and wants another
   round. Honest pass/fail.
@@ -61,6 +64,11 @@ finish, big enough to hit every stage. Swap in your own game; the stages don't c
 - **Goal:** real sprites, a Tiled map, sound; a menu → game → game-over scene flow.
 - **How:** `@excaliburjs/plugin-tiled` for maps; drop raw files in `assets/`, then `recipes/manage-assets.md`
   (`scaffold/sort-assets.sh` + judgment) files them into the game.
+- **Game-world patterns:** ✅ animate characters with `patterns/game/animated-sprite/` (idle/walk + one-shot
+  attacks); build a multi-area world (overworld + caves/buildings + doorways) with
+  `patterns/game/world-areas/`; render each area's tiles with `snippets/game/tiled-area-renderer.ts`. For a
+  server-driven sprite, smooth the local player + camera with `snippets/game/state-render-mirror.ts` — or the
+  world scrolls in steps on a high-refresh display.
 - **Documentation (automatic):** scene map (Mermaid) appended to `docs/architecture.md`.
 - **Verify:** scene transitions work; assets load from the right paths in dev *and* in a production build.
 
@@ -83,11 +91,13 @@ finish, big enough to hit every stage. Swap in your own game; the stages don't c
 ## Stage 6 — The multiplayer room *(build)*
 
 - **Goal:** two browsers, one authoritative world. A Colyseus room owns the state; clients send intents.
-- **How:** Colyseus room + `@colyseus/schema` state + client join from an Excalibur scene; session checked
-  on the WebSocket handshake *(pattern being built — see PLAN; until then, official Colyseus docs via
-  `manifest.json` stack entry)*.
-- **Security checkpoint:** the server validates every intent (speed caps, cooldowns); the client renders,
-  it does not decide.
+- **How:** ✅ `patterns/multiplayer/colyseus-room/` (authoritative room + `@colyseus/schema` state) + ✅
+  `patterns/multiplayer/client-integration/` (join from an Excalibur scene + render). If the world has
+  distinct areas, make them server-authoritative with `patterns/game/world-areas/` and collide against the
+  map with `snippets/game/tilemap-collision.ts`.
+- **Security checkpoint:** the server validates every intent (speed caps, cooldowns); the client renders, it
+  does not decide. Intents may carry modifier flags (e.g. `attacking` → the server damps speed) — but the
+  *effect* stays server-side; never trust a client-sent result.
 - **Documentation (automatic):** `docs/architecture.md` gains the room/state-sync diagram.
 - **Verify:** two browsers see each other move; killing one socket doesn't crash the room; a modified
   client can't teleport.
@@ -113,9 +123,10 @@ finish, big enough to hit every stage. Swap in your own game; the stages don't c
 ## Stage 8 — Juice & HUD *(build)*
 
 - **Goal:** the game *feels* good: screen shake, hit feedback, sound on every meaningful event; DOM/Tailwind
-  HUD and menus per `reference/ui-ux-principles.md`.
-- **Verify:** the pre-flight checklist passes on every screen; a muted, first-time player still understands
-  what's happening.
+  HUD (`patterns/game/html-hud/`) and **menus** (`patterns/game/screen-stack/` — title/pause/inventory as a
+  stack that pauses the server; chat as a non-modal overlay) per `reference/ui-ux-principles.md`.
+- **Verify:** the pre-flight checklist passes on every screen; opening a menu pauses the world and closing
+  resumes; a muted, first-time player still understands what's happening.
 
 ---
 

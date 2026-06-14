@@ -16,14 +16,33 @@ to the one that matches the character's current facing + moving flag.
 > to send "facing" at all) and swap animations locally. Never let "what frame is showing" become game state.
 
 If you find yourself adding a `facing` field to your Colyseus schema just to animate, stop — infer it on the
-client from how the entity is moving (`facingFromVelocity` in the file). Sync the *minimum*.
+client. Two derivations, use the right one: a **remote** entity → `facingFromVelocity` (how its synced
+position moved); the **local player** → `facingFromInput` (held keys). The local player must use input, not
+velocity: position deltas wobble on diagonals and wall-slides, which flip-flops the facing and keeps
+restarting the walk cycle (frozen legs). Sync the *minimum*.
+
+## One-shot actions (attacks, casts)
+
+Locomotion loops; an attack plays **once**. The sheet takes an optional `attack: Record<Facing, AnimSpec>`,
+built with the **Freeze** strategy (play through, hold the last frame). Three things make it feel right:
+
+- **Per-frame timing.** `AnimSpec.durationMs` accepts an array, so a swing gets *weight* — a long windup, a
+  snappy strike on the contact frame, a slow recover (Warlord's axe: `[220, 90, 90, 250]`).
+- **`playAttack(facing)` is idempotent** — it no-ops while already playing, so you can call it every frame
+  for the action's duration. The *owner* runs the timer (how long the action commits the character) and
+  calls `setState()` again when it ends.
+- **Commit without breaking server-authority.** "Can't re-swing / turn mid-swing" is a client animation
+  window (a timer + locked facing + **edge-triggered** so holding can't auto-repeat). But anything that
+  affects the *world* — being rooted, or moving slower while swinging — is the **server's** call, because it
+  owns movement. Don't fake it on the client: ride a flag on the move intent (`{...input, attacking: true}`)
+  and let the server scale the speed. Presentation on the client; effect on the server.
 
 ## Files
 
 - `animated-sprite.ts` — `buildCharacterAnimations(image, sheet)` (sheet layout → a `{"walk-down": Animation}`
-  map) + an `AnimatedCharacter` Actor with `setState(facing, moving)` that only swaps the graphic when the
-  state actually changes (so calling it every frame is free). Plus the `facingFromVelocity` derivation and the
-  flip-the-side-frame optimisation.
+  map) + an `AnimatedCharacter` Actor with `setState(facing, moving)` and `playAttack(facing)` (both only swap
+  the graphic when the key actually changes, so calling them every frame is free). Plus `facingFromVelocity`
+  (remote) and `facingFromInput` (local), and the flip-the-side-frame optimisation.
 - `adapt.prompt.md` — graft it in for your character + sheet.
 
 ## What you still need to wire

@@ -68,6 +68,17 @@ destinations:
 | Add auth / login | auth, login, sign up, session, protect this route, who is logged in | `patterns/backend/session-auth-better-auth/` |
 | Add/change an API endpoint | add an endpoint, new route, leaderboard API, validate request | `patterns/backend/validated-hono-route/` |
 | Call the API from the game | fetch, call the API, load the leaderboard, submit a score | `snippets/frontend/typed-fetch-client.ts` |
+| Animate a character / attack | walk animation, idle, sprite sheet, directional sprite, attack swing, weapon | `patterns/game/animated-sprite/` |
+| Overworld + interiors | overworld, sub-world, cave, dungeon, building, doorway, enter a door, area transition, portal | `patterns/game/world-areas/` |
+| Render a tile map / area | tilemap, tileset, render the map, draw tiles, area renderer | `snippets/game/tiled-area-renderer.ts` |
+| Tile / wall collision | can't walk through walls, solid tiles, collide with the map, slide along walls, water blocks | `snippets/game/tilemap-collision.ts` |
+| Smooth a jittery sprite/camera | stutter, jitter, choppy, viewport steps, high refresh, 120Hz, 240Hz, interpolation | `snippets/game/state-render-mirror.ts` (smoothing section) |
+| Melee combat / attacks | attack, swing, hitbox, damage, windup, interrupt, stagger, i-frames, telegraph | `patterns/game/melee-combat/` |
+| Enemy AI / stalking / moods | enemy AI, chase, flee, stalk, lunge, aggressive, cautious, roam, behaviour, FSM | `reference/enemy-ai-as-geometry.md` |
+| Allies / squad / formations | ally, gang, squad, follower, companion, formation, column, wedge, surround, command a group | `patterns/game/squad-units/` |
+| Projectiles / ranged attacks | projectile, arrow, throw, bullet, fireball, shoot, ranged, friendly fire, side | `patterns/game/projectiles/` |
+| Spawn enemies / keep the world full | spawn, spawner, off-screen, population cap, waves, enemy gangs, respawn enemies | `patterns/game/spawn-director/` |
+| Title / pause / menus / screens | title screen, start screen, pause, menu, inventory, character screen, options, chat overlay | `patterns/game/screen-stack/` |
 | File/sort assets | sort my assets, I added sprites, images, fonts, sounds, where do assets go | `recipes/manage-assets.md` + `scaffold/sort-assets.sh` |
 | App entry / error handling | server setup, error handler, 404, middleware order | `patterns/backend/hono-app-setup/` |
 | Validate env / CORS / logging | env validation, CORS, structured logging, pino | `snippets/backend/{env,cors,logger}.ts` |
@@ -89,8 +100,10 @@ pre-flight checklist. Remember: plain DOM + Tailwind overlay — no React in the
 **`patterns/database/data-modeling-suggestions.md`**; if the sketch grows guilds/roles/payments/daily-resets
 → `out-of-scope.md` **"Spot the drift early"**.
 
-**Multiplayer / Colyseus / game-loop patterns are being built** — see the project PLAN. Until they land:
-rule 9 (say so, fetch the official docs from `manifest.json`, first principles). Don't invent a pattern.
+**Multiplayer / Colyseus / game-world patterns have landed** — `patterns/multiplayer/colyseus-room/` +
+`client-integration/`, `patterns/game/{core-loop,animated-sprite,world-areas,…}`, and the `snippets/game/*`
+helpers. For anything they *don't* cover yet, rule 9 (say so, fetch the official docs from `manifest.json`,
+first principles). Don't invent a pattern.
 
 ---
 

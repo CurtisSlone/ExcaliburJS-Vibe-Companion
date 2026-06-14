@@ -142,9 +142,39 @@
     {
       "intent": "multiplayer / rooms / state sync",
       "triggers": ["multiplayer", "room", "lobby", "other players", "state sync", "websocket", "colyseus"],
-      "load": ["stack.md"],
+      "load": ["patterns/multiplayer/colyseus-room/", "patterns/multiplayer/client-integration/"],
       "docs": ["colyseus"],
-      "note": "Stage 6. The Colyseus room pattern is being built (see PLAN). Until it lands: rule 9 - fetch the official Colyseus docs, keep the principle fixed: the server owns the truth, clients send intents, every intent validated."
+      "note": "Stage 6. The authoritative room + client-integration patterns have landed. Server owns the truth, clients send intents (which may carry modifier flags like `attacking` -> the server applies the effect), every intent validated; the client renders, never decides."
+    },
+    {
+      "intent": "game world: overworld + interiors, tile rendering, tile/wall collision",
+      "triggers": ["overworld", "sub-world", "cave", "dungeon", "building", "doorway", "area transition", "portal", "tilemap", "tileset", "render the map", "tile collision", "solid tiles", "can't walk through walls", "slide along walls"],
+      "load": ["patterns/game/world-areas/", "snippets/game/tiled-area-renderer.ts", "snippets/game/tilemap-collision.ts"],
+      "note": "Areas linked by portals (the armed anti-bounce guard), each area's TileMap rendered from a server-synced terrain string, and per-tile collision with slide. Server generates + collides; the client renders the same string (one source of truth)."
+    },
+    {
+      "intent": "animate a character / attack swing / smooth a jittery sprite or camera",
+      "triggers": ["walk animation", "idle animation", "sprite sheet", "directional sprite", "attack", "swing", "weapon", "stutter", "jitter", "choppy", "viewport steps", "240Hz", "interpolation"],
+      "load": ["patterns/game/animated-sprite/", "snippets/game/state-render-mirror.ts"],
+      "note": "Idle/walk per facing + one-shot attacks (animation is presentation; derive facing from input for the local player, velocity for remote). For a server-driven sprite, smooth the local player + camera (time-based ease + setPatchRate 60) or the world steps on a high-refresh display."
+    },
+    {
+      "intent": "combat / attacks / enemy AI",
+      "triggers": ["combat", "attack", "melee", "hitbox", "windup", "interrupt", "stagger", "i-frames", "enemy ai", "chase", "stalk", "flee", "aggressive", "boss behaviour"],
+      "load": ["patterns/game/melee-combat/", "reference/enemy-ai-as-geometry.md"],
+      "note": "Attacks are a server-side windup/strike/recover phase machine (windup is interruptible); player + enemies share it with different durations. Enemy behaviour is geometry (chase/flee/orbit) + a small FSM with a mood (cautious/aggressive/desperate) — no model. Tune the numbers by playtest."
+    },
+    {
+      "intent": "allies / squad / formations / projectiles / spawning",
+      "triggers": ["ally", "allies", "gang", "squad", "follower", "companion", "formation", "surround", "projectile", "arrow", "throw", "ranged", "friendly fire", "spawn", "spawner", "off-screen", "population cap", "waves", "enemy gangs"],
+      "load": ["patterns/game/squad-units/", "patterns/game/projectiles/", "patterns/game/spawn-director/"],
+      "note": "One combat system, many factions (principle #15): allies/enemies are combat entities that reuse the SAME phase machine + projectiles as the player. Projectiles are server-owned with a `side` tag (good hits enemies, bad hits player/allies); a throw is a committed swing. Formations are a CLOSED, server-validated command set the player drives. Spawn off-screen, under a hard cap, in cohesive groups (pairs with difficulty-director for WHAT spawns)."
+    },
+    {
+      "intent": "title / pause / menus / inventory / chat screens",
+      "triggers": ["title screen", "start screen", "pause", "pause menu", "menu", "inventory screen", "character screen", "options screen", "chat overlay", "screens"],
+      "load": ["patterns/game/screen-stack/", "reference/ui-ux-principles.md"],
+      "note": "Screens are plain DOM+Tailwind overlays (no React) modelled as a stack; a modal screen pauses the server (step() early-returns), a non-modal chat overlay suppresses input only while focused. Follow ui-ux-principles (focus, Escape/backdrop, empty states). FitScreen for a crisp full-window canvas."
     },
     {
       "intent": "need an algorithm (pathfinding, top-N, procedural) / a TypeScript idiom",
@@ -210,7 +240,9 @@
       { "path": "snippets/game/state-render-mirror.ts", "title": "Mirror Colyseus state -> Excalibur Actors (client renders, never owns)", "stack": ["excalibur", "colyseus"], "prompt": "snippets/game/state-render-mirror.prompt.md", "origin": "harvested from the Driftdelve build" },
       { "path": "snippets/game/aabb-collision.ts", "title": "AABB overlap + slide resolution (server-side, top-down)", "stack": ["typescript"], "prompt": "snippets/game/aabb-collision.prompt.md", "origin": "harvested from the Driftdelve build" },
       { "path": "snippets/game/state-machine.ts", "title": "Tiny typed finite state machine (base)", "stack": ["typescript"], "prompt": "snippets/game/state-machine.prompt.md", "origin": "authored from the Driftdelve build" },
-      { "path": "snippets/game/direction-queue.ts", "title": "Most-recent-direction-wins input (4-direction movement feel)", "stack": ["excalibur"], "prompt": "snippets/game/direction-queue.prompt.md", "origin": "authored; technique studied from a P2P top-down demo, re-implemented clean" }
+      { "path": "snippets/game/direction-queue.ts", "title": "Most-recent-direction-wins input (4-direction movement feel)", "stack": ["excalibur"], "prompt": "snippets/game/direction-queue.prompt.md", "origin": "authored; technique studied from a P2P top-down demo, re-implemented clean" },
+      { "path": "snippets/game/tilemap-collision.ts", "title": "Per-tile collision + axis-separated slide (server-side, box vs a tile grid)", "stack": ["typescript"], "prompt": "snippets/game/tilemap-collision.prompt.md", "origin": "harvested from the Warlord build" },
+      { "path": "snippets/game/tiled-area-renderer.ts", "title": "Render an area's TileMap from a synced terrain string (deterministic tile picks)", "stack": ["excalibur"], "prompt": "snippets/game/tiled-area-renderer.prompt.md", "origin": "harvested from the Warlord build" }
     ],
     "patterns": [
       { "path": "patterns/backend/validated-hono-route/", "title": "Validated, owner-scoped Hono route (leaderboards/saves)", "stack": ["hono", "zod", "drizzle"], "prompt": "patterns/backend/validated-hono-route/adapt.prompt.md", "origin": "original" },
@@ -226,7 +258,13 @@
       { "path": "patterns/game/difficulty-director/", "title": "Difficulty director: weighted-rule content selection (the no-AI 'AI Director')", "stack": ["typescript"], "origin": "harvested from the Driftdelve build", "stage": 7 },
       { "path": "patterns/multiplayer/colyseus-room/", "title": "Authoritative Colyseus room: schema state + intent validation + fixed tick", "stack": ["colyseus"], "origin": "harvested from the Driftdelve build", "stage": 6 },
       { "path": "patterns/multiplayer/client-integration/", "title": "Join + render from an Excalibur scene (camera follow, no client prediction)", "stack": ["excalibur", "colyseus"], "origin": "harvested from the Driftdelve build", "stage": 6 },
-      { "path": "patterns/game/animated-sprite/", "title": "Animated, directional sprites (idle/walk per facing; animation is presentation)", "stack": ["excalibur"], "origin": "authored; technique studied from a P2P top-down demo, re-implemented clean", "stage": 4 }
+      { "path": "patterns/game/animated-sprite/", "title": "Animated, directional sprites (idle/walk per facing + one-shot attacks; animation is presentation)", "stack": ["excalibur"], "origin": "authored; technique studied from a P2P top-down demo, re-implemented clean", "stage": 4 },
+      { "path": "patterns/game/world-areas/", "title": "Overworld + sub-worlds: areas linked by portals (armed anti-bounce guard; pure, tested transition)", "stack": ["colyseus"], "prompt": "patterns/game/world-areas/adapt.prompt.md", "origin": "harvested from the Warlord build", "stage": 4 },
+      { "path": "patterns/game/melee-combat/", "title": "Melee combat as a windup/strike/recover phase machine (interruptible, server-authoritative; player + enemies share it)", "stack": ["colyseus"], "prompt": "patterns/game/melee-combat/adapt.prompt.md", "origin": "harvested from the Warlord build", "stage": 3 },
+      { "path": "patterns/game/screen-stack/", "title": "Title/pause/menu screen stack (modal screens pause the server; chat is a non-modal overlay)", "stack": ["excalibur"], "prompt": "patterns/game/screen-stack/adapt.prompt.md", "origin": "harvested from the Warlord build", "stage": 8 },
+      { "path": "patterns/game/squad-units/", "title": "Squad units: allies that follow + auto-fight, plus player-commanded formations (column/wedge/line/surround; closed command set)", "stack": ["colyseus"], "prompt": "patterns/game/squad-units/adapt.prompt.md", "origin": "harvested from the Warlord build", "stage": 3 },
+      { "path": "patterns/game/projectiles/", "title": "Projectiles: one server-owned system, a side tag for friend/foe; a throw is a committed swing (reuses the phase machine)", "stack": ["colyseus"], "prompt": "patterns/game/projectiles/adapt.prompt.md", "origin": "harvested from the Warlord build", "stage": 3 },
+      { "path": "patterns/game/spawn-director/", "title": "Spawn director: populate off-screen, under a hard cap, in cohesive groups (pairs with difficulty-director's WHAT)", "stack": ["colyseus"], "prompt": "patterns/game/spawn-director/adapt.prompt.md", "origin": "harvested from the Warlord build", "stage": 3 }
     ],
     "pending_patterns": {
       "$comment": "The build queue - these do not exist yet; ROUTING falls back to official docs (rule 9) until they land. Several items were filled on 2026-06-13 by harvesting the Driftdelve build (see PLAN 'Harvested' + reference/principles-from-the-build.md); those moved into the built `patterns` list above. Remaining queue:",

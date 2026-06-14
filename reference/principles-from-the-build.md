@@ -1,7 +1,8 @@
 # Principles from the build
 
 > Harvested from the Driftdelve build — a 2-player browser dungeon crawler stood up end-to-end as the
-> companion's worked example, 2026-06-13. These are the load-bearing *engineering* habits that recurred at
+> companion's worked example, 2026-06-13 — and reinforced by the Warlord build (run 2 of the dogfood loop: a
+> solo top-down action-RPG, same stack). These are the load-bearing *engineering* habits that recurred at
 > every step. The patterns/snippets implement them; this is the *why* they all point back to.
 
 This is the difference between **vibe coding** (generate a demo, hope it works) and **vibe engineering**
@@ -20,7 +21,19 @@ The client never decides a position, a score, or an outcome.
 Why it's non-negotiable in multiplayer: the moment a client owns any truth, a cheater (or just a desynced
 co-op partner) can rewrite it. It's also *simpler* — one place to reason about, one place to test.
 
+**The line is drawn per-feature, not per-system** (Warlord sharpened this). Animation, which way a sprite
+faces, and the *window* during which an attack "commits" you — all **presentation**, all client-side; you
+even **derive, don't sync** (infer facing from input/velocity rather than adding a `facing` field — sync the
+*minimum*). But anything that touches the world stays the **server's**: position, speed, the *effect* of
+that committed attack. The trap is a feature that feels like presentation but isn't — "I move slower while
+swinging" looks like animation, but *speed* is authority, so it rides as a flag on the intent
+(`{...input, attacking: true}`) and the server applies it. Same for generated data: the server makes the map
+and **collides against the exact string it syncs** — the client renders that one artifact, it never
+regenerates "the same" world locally. One source of truth, even for the parts you derive.
+
 → `patterns/multiplayer/colyseus-room/` · `snippets/game/state-render-mirror.ts` · `patterns/game/html-hud/`
+· `patterns/game/animated-sprite/` (presentation: facing/attack) · `patterns/game/world-areas/` +
+`snippets/game/tilemap-collision.ts` (the synced map is the collided map)
 · `reference/client-authoritative-p2p.md` (the model we deliberately reject, and why)
 
 ## 2. Simulation is pure functions; Actors/DOM render the result
@@ -99,6 +112,11 @@ Offered a slick demo's art mid-build — which turned out to be **a commercial g
 no license. The call: learn the *technique* (its walls were a clean collision-rectangle model), never ship
 the *art*. The whole game uses **CC0** assets (Kenney) on purpose. "It works and looks great" is not a license.
 
+Run 2 (Warlord) shows the discipline isn't "CC0 only" — it's *verify the grant and record it*. Its character
+is the **Mana Seed** base: not CC0, but a license that **explicitly grants commercial use**. Same habit:
+read the license, confirm it covers shipping, and write it down (a `CREDITS.md` + a per-pack license tracker)
+*before* the art goes in — not after.
+
 ## 10. Pin a matched set — don't "install latest"
 
 Three real snags, one lesson: the Colyseus **server** was at 0.17 but the browser **client** only published
@@ -115,6 +133,90 @@ a running devlog whose "why" beats are literally the draft lesson copy. Docs wri
 docs written from the code as you build it can't (companion rule 6).
 
 → `docs-templates/` · `recipes/00-ship-a-game.md` (per-stage doc substeps)
+
+## 12. A placeholder can hide a bug a real asset exposes — and time-based, not frame-based
+
+Warlord ran for *stages* on a flat colored square with movement that "felt fine." The square was a liar: it
+hid a **viewport that stepped at the server patch rate** — invisible on a featureless block dead-centre,
+glaring the instant a textured sprite on textured ground gave the eye something to measure against (and worse
+on a 240Hz monitor: ~12 identical frames, then a leap). Two lessons fall out:
+
+- **Validate with representative assets and representative hardware.** "Feels fine" on a placeholder, at 60Hz,
+  is not "is fine." The swap from square → sprite was zero *gameplay* risk (principle 5 holds) but it surfaced
+  a latent *presentation* bug that had been there all along.
+- **Anything time-varying must be frame-rate independent.** The fix wasn't one thing, it was two: patch state
+  faster on the **server** (`setPatchRate(1000/60)`) *and* ease toward it on the **client** with a **time
+  constant**, not a fixed per-frame factor — a fixed factor converges in N frames then waits, which just
+  re-creates the step at high refresh. Any per-frame `x += (target - x) * 0.3` is a refresh-rate-dependent
+  bug waiting for a faster monitor; use `1 - exp(-dt/τ)`.
+
+→ `snippets/game/state-render-mirror.ts` (the smoothing section + the patch-rate note) · `workflows/playtest.md`
+(feel is the gate — but play it on real assets)
+
+## 13. Combat reads when it's telegraphs + interruptible windows — and a mood makes an enemy a character
+
+Warlord's combat only became *fun* (not mashy) once attacks were a **phase machine** — `windup → strike →
+recover` — where the `windup` is exposed and a hit during it **cancels** the swing. Suddenly the exchange has
+a grammar: bait the wind-up, punish the recovery, or trade. The enemy runs the *same* machine with a slower,
+**telegraphed** windup you can read — dodge it, or interrupt it by hitting first. "Can I be interrupted?"
+stopped being a boolean and became *which phase am I in*. (And it's principle 1 again: the hitbox + the
+cancel are *effects*, so they're server-side; the client renders the synced phase.)
+
+The other half: the enemy felt alive only once a **mood** sat over its FSM — a derived re-tuning
+(cautious / aggressive / desperate) from `hp`, a `provoked-by-a-hit` timer, and a per-enemy temperament. No
+new states, no model — two booleans turned "it chases" into "it sizes you up, gets angry when you hit it, and
+runs when it's nearly dead." The decision stayed deterministic and unit-testable; the *character* came from
+tuning, not cleverness (principle 4).
+
+→ `patterns/game/melee-combat/` · `reference/enemy-ai-as-geometry.md` (the mood-FSM) · `workflows/playtest.md`
+
+## 14. Menus are DOM overlays + a pause the server honors — and "modal" vs "non-modal" is the design
+
+Screens (title, pause, inventory) are **plain DOM + Tailwind over the canvas** — no React (the html-hud rule),
+modelled as a **stack** (top = visible; first open pauses, last close resumes). The pause is *real and
+server-owned*: a **modal** screen tells the room to freeze its `step()`, so enemies and every timer stop —
+the client requests it, the sim performs it (you don't fork a second "paused" truth on the client). The
+distinction that keeps it honest is **modal vs non-modal**: a Diablo-style **chat** overlay is *not* a screen
+— it doesn't pause, it only suppresses input *while its field is focused* (and `stopPropagation`s its keys so
+typing never leaks to the hotkeys). Two different "ignore input" reasons; don't collapse them.
+
+Two build traps this surfaced: **dynamic Tailwind classes** built by string-concat in `.ts` can fail to ship
+(the scanner only sees literal classes — grep the built CSS, or use plain CSS for a framed look); and a tiny
+fixed canvas wastes the screen — **`DisplayMode.FitScreen`** at a clean resolution (960×540 → 2× on 1080p)
+fills the window crisply while the DOM overlays ride the canvas wrapper.
+
+→ `patterns/game/screen-stack/` · `patterns/game/html-hud/` · `reference/ui-ux-principles.md`
+
+## 15. One system, many factions — tag the effect, don't fork the code
+
+Warlord has a hero, an allied gang, and enemies, all of whom punch and throw. The temptation is three combat
+systems; the win was **one**. Melee is a single phase machine (#13) every attacker shares with different
+durations. Ranged is a single **projectile** entity with a `side` tag (`"good"` hits enemies; `"bad"` hits the
+player + allies) — adding a new ranged unit is choosing a *side* and a *kind* (a cosmetic sprite/tint), not
+writing new collision. And a **throw is just a committed swing**: it rides the *same* windup→strike→recover
+machine and spawns the projectile on the strike edge, so the wind-up animation and its interruptibility come
+free. When you catch yourself about to write `enemyProjectileStep` next to `playerProjectileStep`, stop —
+the difference is almost always one tag, and an allied unit is just a combat entity *on your side*.
+
+→ `patterns/game/projectiles/` · `patterns/game/squad-units/` · `patterns/game/melee-combat/`
+
+## 16. Spawn off-screen, in groups — and the player's commands are a closed set too
+
+Two cheap-feeling failure modes the Warlord build had to fix. First, enemies **popping into view**: the spawn
+director only drops them **outside the camera rect + a margin**, so threats *arrive* (you watch them walk in)
+instead of materializing on you — and a **hard population cap** keeps it readable and the sim bounded. Second,
+**scattered singles**: spawning a **cohesive group** (a gang of 3–4 clustered at one off-screen point, with a
+composition — one ranged, the rest melee) reads as an *arriving threat*, not random litter, and is the natural
+seam for coordinating them later. This is the WHEN/WHERE/HOW-MANY that pairs with the difficulty director's
+WHAT (#4) — both plain deterministic code.
+
+The same closed-set discipline you'd apply to a server AI director applies to **the player's own commands**.
+Formation hotkeys send one of a **fixed, validated set** (`FORMATIONS.includes(mode)` on the server, off-list
+ignored), stored on synced state the HUD mirrors. Whether the chooser is a model, a weighted rule, or a
+keyboard, *the set of legal actions is fixed and the server validates it* — that's what keeps behaviour a
+tuning problem instead of a redesign (the games echo of *generative action over generative text*).
+
+→ `patterns/game/spawn-director/` · `patterns/game/squad-units/` · `patterns/game/difficulty-director/`
 
 ---
 

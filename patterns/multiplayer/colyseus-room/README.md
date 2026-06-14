@@ -40,6 +40,16 @@ scoring, collisions, spawning, and the win/lose condition all live in the same t
 Take only one thing from this pattern, take that. It's the difference between "a game with multiplayer" and
 "a shared text field anyone can overwrite."
 
+### Intents can carry modifiers — the effect still belongs to the server
+
+An intent isn't only direction keys. It can carry a small flag — `{...keys, attacking: true}`,
+`{...keys, sprinting: true}` — that *changes how the tick interprets the input*. Warlord uses this so the
+player **moves at a damped speed while swinging**: the client owns the swing *animation window* (a timer +
+locked facing), but it can't make itself move slower — it only sends intents. The flag rides along and the
+server's `step()` scales the speed (`PLAYER_SPEED * (input.attacking ? 0.3 : 1)`). The split to keep:
+**presentation (the animation) on the client; the effect (speed, rooting, i-frames) on the server.** Same
+rule as above — coerce the flag (`raw?.attacking === true`), never trust a client-sent *result*.
+
 ## The gotcha — schema 3 decorators need a tsconfig flag
 
 `@colyseus/schema` ^3 marks synced fields with **legacy** decorators. For them to work your `tsconfig.json`

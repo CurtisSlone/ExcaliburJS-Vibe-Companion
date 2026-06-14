@@ -97,6 +97,59 @@ labour.
   [`patterns/game/entity-fsm/`](../patterns/game/entity-fsm/) — but keep `nearestWithin`/`towards` as the
   sensing layer *inside* each state. FSM for the modes, geometry for the steering.
 
+## When it earns an FSM — moods over geometry (Warlord)
+
+Warlord's foe wanted to feel like a *predator*, not a heat-seeking missile, so it graduated to a small FSM —
+still pure geometry inside each state, still no model. Two more steering primitives join `towards`:
+
+```ts
+// step AWAY from a threat (retreat / kite). It's just `towards` negated.
+export function fleeStep(pos: Pt, threat: Pt, speed: number, dt: number): Pt {
+  const dx = pos.x - threat.x, dy = pos.y - threat.y;
+  const d = Math.hypot(dx, dy) || 1;
+  return { x: pos.x + (dx / d) * speed * dt, y: pos.y + (dy / d) * speed * dt };
+}
+
+// CIRCLE a target at radius `standoff` (the "stalk"): move tangentially, with a gentle radial pull so it
+// holds the ring instead of drifting. `dir` is ±1 (which way round).
+export function orbitStep(pos: Pt, center: Pt, standoff: number, dir: number, speed: number, dt: number): Pt {
+  const rx = center.x - pos.x, ry = center.y - pos.y;
+  const d = Math.hypot(rx, ry) || 1;
+  const ux = rx / d, uy = ry / d;                      // toward the center
+  const tx = -uy * dir, ty = ux * dir;                 // tangent (perpendicular)
+  const err = Math.max(-1, Math.min(1, (d - standoff) / standoff));
+  let vx = tx + ux * err * 0.85, vy = ty + uy * err * 0.85;   // blend in a radial correction
+  const m = Math.hypot(vx, vy) || 1;
+  return { x: pos.x + (vx / m) * speed * dt, y: pos.y + (vy / m) * speed * dt };
+}
+```
+
+**The states** are a plain switch: `roam` (wander when unaware) → `stalk` (orbit you at a standoff) →
+`lunge` (a timed dart-in) → `attack` (fire the [melee phase machine](../patterns/game/melee-combat/)) →
+`retreat` (back off after a lunge or a hit). Each state is one of the steering primitives at a
+state-specific speed. Geometry does the moving; the FSM picks which.
+
+**The part that makes it a *character* is a MOOD layer over the FSM** — a derived value that re-tunes the
+standoff + lunge cadence without adding states:
+
+```ts
+const mood =
+  enemy.hp <= LOW_HP        ? "desperate"   // hurt badly → keep your distance, stop lunging (self-preservation)
+  : now < enragedUntil || bold ? "aggressive" // provoked by a hit (or a bold temperament) → press in, lunge often
+  : "cautious";                              // default → mostly circle, the occasional probing lunge
+```
+
+Three transient signals drive it, and they're the whole personality: **provoke-on-hit** (a strike sets
+`enragedUntil = now + 4s` → it turns aggressive and comes back at you), **desperate-at-low-hp** (it turns
+wary and kites when nearly dead), and a per-enemy **temperament** (~1 in 3 spawns `bold`, aggressive from the
+start — so a room has variety). Same geometry, same FSM; a couple of booleans turn "it chases" into "it
+sizes you up, gets angry when you hit it, and runs when you nearly kill it." All still deterministic,
+unit-testable, and tuned by feel — never a model call.
+
+> The lesson: reach for the FSM when there are real modes (Warlord had them: roam/stalk/lunge/attack/retreat),
+> and add a **mood** — a derived re-tuning, not new states — when you want the behaviour to *read* as a
+> character. Geometry for steering, FSM for modes, a mood for personality.
+
 ## The pitfall — and when you'd actually graduate to pathfinding
 
 The pitfall is **reaching past geometry too early**. Two flavours:
@@ -119,11 +172,15 @@ The pitfall is **reaching past geometry too early**. Two flavours:
   purpose: the room owns the wander randomness and the integration; these are the deterministic decisions.
 - The wander-vs-chase glue and i-frame handling live in the Colyseus room
   (`server/src/rooms/DungeonRoom.ts`), which calls these helpers each simulation tick.
+- The **mood-FSM** instance is Warlord's `server/src/sim/combat.ts` (`chaseStep`/`fleeStep`/`orbitStep`) +
+  the `roam/stalk/lunge/attack/retreat` switch and the cautious/aggressive/desperate mood in its room.
 
 ## Related
 
 - [`patterns/game/entity-fsm/`](../patterns/game/entity-fsm/) — when behaviour needs real modes; geometry
   becomes the sensing layer inside each state.
+- [`patterns/game/melee-combat/`](../patterns/game/melee-combat/) — the attack the AI *fires* when it reaches
+  range (the `attack` state), and which the player interrupts during its windup.
 - [`reference/principles-from-the-build.md`](principles-from-the-build.md) — "prefer deterministic code"
   and "the server owns truth" (enemy positions are server-side; clients render them).
 - Algorithm reference: `reference/typescript-examples/SUGGESTIONS.md` → `graph/dijkstra` for the
