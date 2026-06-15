@@ -171,6 +171,18 @@
       "note": "One combat system, many factions (principle #15): allies/enemies are combat entities that reuse the SAME phase machine + projectiles as the player. Projectiles are server-owned with a `side` tag (good hits enemies, bad hits player/allies); a throw is a committed swing. Formations are a CLOSED, server-validated command set the player drives. Spawn off-screen, under a hard cap, in cohesive groups (pairs with difficulty-director for WHAT spawns)."
     },
     {
+      "intent": "AI commander / boss brain / pathfinding / morale + surrender",
+      "triggers": ["ai commander", "boss ai", "smart enemy", "enemy general", "reads my formation", "picks a tactic", "npc director", "pathfinding", "A*", "stuck on terrain", "navigate", "morale", "surrender", "rout", "recruit", "convert enemies", "join my army", "stance"],
+      "load": ["patterns/ai/closed-set-commander/", "recipes/add-an-ai-commander.md", "patterns/game/pathfinding/", "reference/enemy-ai-as-geometry.md"],
+      "note": "An AI commander is read->pick->execute over a CLOSED action set: a procedural picker ships first (no model), and an optional Ollama call is layered OVER it (always-legal baseline + async override, Zod-validated, invalid-action rate MEASURED, falls back). Governed/constrained-decoding is Premium (out-of-scope.md; rules 4-5). Units route around terrain via the pathfinding A* drop-in. Soldiers carry deterministic morale and can SURRENDER (disobey the commander) -> recruitable. Principles #17-#19."
+    },
+    {
+      "intent": "Squad-tactics / army layer: force scaling, player maneuvers, progression, the war-map",
+      "triggers": ["command an army", "squad tactics", "force levels", "difficulty scaling", "getting crushed", "platoon", "company", "battalion", "echelon", "threat", "multiplayer scaling", "maneuver", "tactical order", "flank", "circle", "scramble", "charge", "minimap", "war map", "leveling", "progression", "veterancy", "promote", "train my army"],
+      "load": ["recipes/command-an-army.md", "patterns/game/echelon-spawning/", "patterns/game/gang-maneuvers/", "patterns/game/minimap/", "reference/progression-systems.md"],
+      "note": "The army layer ABOVE one smart enemy (chains off recipes/add-an-ai-commander.md). Drive EVERY force level off one `threat` number that counts all player-side combatants (scales with the player AND with extra players for free); field ECHELONS where size buys power but costs mobility (slow only while advancing). Player maneuvers are the SAME closed-set machinery as the AI commander and pivot on ONE shared focal target. Progression levels the whole ARMY (veterancy + paid promotion + tier-gated recruits), not a hero XP bar. A strategic system must be made LEGIBLE (minimap colour-coded by role + HUD plan line) or it reads as nothing. Principles #20-#23."
+    },
+    {
       "intent": "title / pause / menus / inventory / chat screens",
       "triggers": ["title screen", "start screen", "pause", "pause menu", "menu", "inventory screen", "character screen", "options screen", "chat overlay", "screens"],
       "load": ["patterns/game/screen-stack/", "reference/ui-ux-principles.md"],
@@ -264,7 +276,12 @@
       { "path": "patterns/game/screen-stack/", "title": "Title/pause/menu screen stack (modal screens pause the server; chat is a non-modal overlay)", "stack": ["excalibur"], "prompt": "patterns/game/screen-stack/adapt.prompt.md", "origin": "harvested from the Warlord build", "stage": 8 },
       { "path": "patterns/game/squad-units/", "title": "Squad units: allies that follow + auto-fight, plus player-commanded formations (column/wedge/line/surround; closed command set)", "stack": ["colyseus"], "prompt": "patterns/game/squad-units/adapt.prompt.md", "origin": "harvested from the Warlord build", "stage": 3 },
       { "path": "patterns/game/projectiles/", "title": "Projectiles: one server-owned system, a side tag for friend/foe; a throw is a committed swing (reuses the phase machine)", "stack": ["colyseus"], "prompt": "patterns/game/projectiles/adapt.prompt.md", "origin": "harvested from the Warlord build", "stage": 3 },
-      { "path": "patterns/game/spawn-director/", "title": "Spawn director: populate off-screen, under a hard cap, in cohesive groups (pairs with difficulty-director's WHAT)", "stack": ["colyseus"], "prompt": "patterns/game/spawn-director/adapt.prompt.md", "origin": "harvested from the Warlord build", "stage": 3 }
+      { "path": "patterns/game/spawn-director/", "title": "Spawn director: populate off-screen, under a hard cap, in cohesive groups (pairs with difficulty-director's WHAT)", "stack": ["colyseus"], "prompt": "patterns/game/spawn-director/adapt.prompt.md", "origin": "harvested from the Warlord build", "stage": 3 },
+      { "path": "patterns/game/pathfinding/", "title": "Grid A* pathfinding as a clear-line-or-route drop-in for chaseStep (units stop snagging on terrain)", "stack": ["typescript"], "prompt": "patterns/game/pathfinding/adapt.prompt.md", "origin": "harvested from the Warlord build", "stage": 3 },
+      { "path": "patterns/ai/closed-set-commander/", "title": "Closed-set commander: read->pick->execute; procedural baseline + an optional MEASURED model override (Free-tier, honest ceiling)", "stack": ["ollama", "zod"], "prompt": "patterns/ai/closed-set-commander/adapt.prompt.md", "origin": "harvested from the Warlord build", "stage": 7 },
+      { "path": "patterns/game/echelon-spawning/", "title": "Echelon hierarchy: platoon/company/battalion (size buys power but costs mobility); every force level driven off ONE threat factor (multiplayer-ready)", "stack": ["typescript"], "prompt": "patterns/game/echelon-spawning/adapt.prompt.md", "origin": "harvested from the Warlord build", "stage": 7 },
+      { "path": "patterns/game/gang-maneuvers/", "title": "Gang maneuvers: player-issued tactical orders over a closed set (scramble/flank/circle/charge); the player-side mirror of the AI commander; pivots on ONE shared focal target", "stack": ["typescript"], "prompt": "patterns/game/gang-maneuvers/adapt.prompt.md", "origin": "harvested from the Warlord build", "stage": 7 },
+      { "path": "patterns/game/minimap/", "title": "Minimap / war-map: a canvas overlay that reads the SAME synced state and colour-codes units by strategic role (makes the AI's disposition legible)", "stack": ["typescript"], "prompt": "patterns/game/minimap/adapt.prompt.md", "origin": "harvested from the Warlord build", "stage": 7 }
     ],
     "pending_patterns": {
       "$comment": "The build queue - these do not exist yet; ROUTING falls back to official docs (rule 9) until they land. Several items were filled on 2026-06-13 by harvesting the Driftdelve build (see PLAN 'Harvested' + reference/principles-from-the-build.md); those moved into the built `patterns` list above. Remaining queue:",
@@ -284,6 +301,8 @@
     "recipes": [
       { "path": "recipes/00-ship-a-game.md", "title": "Ship a Game (the master journey)", "master": true },
       { "path": "recipes/add-a-resource-end-to-end.md", "title": "Add a data-backed feature end to end (DB -> API -> game)" },
+      { "path": "recipes/add-an-ai-commander.md", "title": "Add an AI commander: closed action set -> execution -> procedural picker -> (optional) measured model" },
+      { "path": "recipes/command-an-army.md", "title": "Command an army: gang formations -> player maneuvers -> echelon force structure -> commander commits the right echelon -> army progression -> make it legible" },
       { "path": "recipes/manage-assets.md", "title": "Manage assets (asset inbox -> game)" },
       { "path": "recipes/deploy-to-a-vps.md", "title": "Deploy to a VPS (Docker + Terraform + nginx + HTTPS)" }
     ],

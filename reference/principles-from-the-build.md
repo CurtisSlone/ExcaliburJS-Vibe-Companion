@@ -218,6 +218,104 @@ tuning problem instead of a redesign (the games echo of *generative action over 
 
 → `patterns/game/spawn-director/` · `patterns/game/squad-units/` · `patterns/game/difficulty-director/`
 
+## 17. A model is an advisor over an always-legal baseline — measure it, don't trust it
+
+Warlord's AI commander picks a squad's maneuver. The temptation is to await the model and use what it says.
+The honest shape is the opposite: the **procedural picker runs first, synchronously, and sets a legal action
+instantly**; the model runs **async, one decision in flight**, and **overrides only when it returns a valid,
+on-list choice** (JSON constrained to a closed set, Zod-validated). Off-list / unparseable / timeout → the
+baseline already stands. So the game never stalls on the model and never emits an illegal action — *"fall
+back to procedural" is structural, not a special case.* And every model reply is **counted**: the
+invalid-action rate (`invalid/calls`) is surfaced, not hidden. With a small, clearly-prompted closed set it's
+often low; it climbs with a bigger/parameterised action space or a weaker model. That measured number — in
+your own repo — is the honest reason to reach for the Premium fix (constrained decoding), and the reason the
+action set is **closed from day one**: the model swap is a one-function change, not a redesign.
+
+→ `patterns/ai/closed-set-commander/` · `patterns/ai/local-ai-classify/` · `recipes/add-an-ai-commander.md`
+
+## 18. Separate the generative commander from the deterministic unit — give the unit agency it can't be ordered out of
+
+The AI commander issues maneuvers; the soldiers are plain deterministic code. Keeping those two layers
+*separate* is what made the world feel alive: each soldier carries a **morale** value (a pure function of its
+squad's losses, its own wounds, the odds), and when morale breaks it **surrenders — disobeying the
+maneuver.** The commander can call a `charge`; a broken soldier won't go. No AI in the soldier at all — the
+agency is deterministic and unit-testable, and it's the *opposite* of the model picker, which is exactly the
+point. (The payoff loop falls out of it: a surrendered unit is out of the fight and **recruitable** — break
+their morale, then take them.) When a "smart" system and its "dumb" units share one blob of logic, neither
+reads; split them, and emergent behaviour (a squad fracturing, some fighting on while others yield) is free.
+
+→ `patterns/ai/closed-set-commander/` · `patterns/game/squad-units/` · `reference/enemy-ai-as-geometry.md`
+
+## 19. Steering until it snags, then pathfinding — and watch what *scale* costs
+
+Chase-by-geometry (`chaseStep`) is the right default right up until units **get stuck on terrain** and you
+quietly abandon half your gang behind a wall. That's the signal to graduate to A* — but kept cheap: a unit
+goes **straight when the line is clear** and only computes a **cached** path when it's genuinely walled off
+(principle: pay for the algorithm only in the case that needs it). Scaling the *world* taught the second
+half: a 16× overworld was fine on the sim side, but **1,000 tree _Actors_ would not have been** — fold static
+scenery into the **TileMap** (it culls off-screen tiles) instead of one actor per object, and size the A*
+node budget to the map (a path that exceeds it bails to a straight line). The lesson both ways: a fast build
+stays honest only if you know which costs scale — and move them off the per-object, per-frame path.
+
+→ `patterns/game/pathfinding/` · `patterns/game/world-areas/` · `reference/enemy-ai-as-geometry.md`
+
+## 20. Drive the whole force off ONE factor — and let size buy power but cost mobility
+
+Difficulty wanted to be a pile of constants — a garrison cap, a roam cap, a hunt cap, a force ratio, a per-gang
+floor — and the player got *crushed* because they all stacked. The fix was to derive **every** force level from
+a single `threat` number: `threat = fighters-on-the-field + (tier−1)·2`, where *fighters* counts **all**
+player-side combatants (you **and** your gang). Patrol density, how many hunters get committed, when a heavy
+unit deploys — each is one small clamped function of that one number. Two payoffs fall out: it scales with the
+player *and*, because it counts every combatant, it scales with **extra players for free** when multiplayer
+lands — no new code. The second half is **structure over swarm**: field *echelons* (platoon/company/battalion)
+where bigger means stronger but **slower**, and pay the mobility tax **only while advancing** (a company you
+*see* coming; a platoon that actually chases). The threat near you stays small and bite-sized; the mass is
+static until you choose to engage it. Tune the whole curve by editing four functions, not chasing six caps.
+
+→ `patterns/game/echelon-spawning/` · `patterns/game/spawn-director/` · `reference/progression-systems.md`
+
+## 21. The player commands the same closed set the AI does — and a group order pivots on ONE shared target
+
+The player's maneuvers (`scramble`/`flank`/`circle`/`charge`) aren't a separate system from the AI commander —
+they're the *same* one: a closed list, a server-validated order name, a timed `{order, until}`, one execution
+layer. Build the action set closed and the keyboard becomes just another chooser over it (principle #16,
+grown up). The lesson the build actually *paid* for is the second clause: a group maneuver has to pivot on **one
+shared focal target**. The first cut had each soldier flank/circle its *own* nearest enemy — and they never
+coordinated; a "circle" clumped on whichever side each happened to face. Compute one focus (the hero's nearest)
+per tick and pass it to every unit's target function, and the gang acts as a body. The geometry was always
+right; the missing piece was that they were all solving for the *same* point. (Then watch one ordering bug:
+let a soldier strike *en route* to its flank and it melee-locks on the near side — make it reach the wing
+*first*.)
+
+→ `patterns/game/gang-maneuvers/` · `patterns/ai/closed-set-commander/` · `patterns/game/squad-units/`
+
+## 22. Level the ARMY, not a hero — and make growth cost you
+
+For a game about commanding an army, a personal XP bar says the wrong thing. Make a **level the state of your
+whole force**: soldiers earn veterancy in battle, you *pay* to promote them (combat earns it, gold confirms
+it), and the warband advances a tier only when **every** soldier is trained to the cap — which then unlocks
+new gear/unit-types and raises the cap. The magic is the **tension it creates by construction**: a fresh
+recruit joins under-leveled, so *every recruit drops your readiness* — a bigger army is *slower* to level. You
+are always choosing between a bigger force now and a better one sooner (size vs. quality, both costing gold),
+and that choice *is* the loop. One UI trap: show the bar as the army's **average** progress through the tier,
+not the count of fully-capped units, or it reads stuck at 0% until someone caps and then lurches — the progress
+you show has to move when the player acts.
+
+→ `reference/progression-systems.md` · `patterns/game/squad-units/` · principle #20
+
+## 23. A strategic system you can't SEE isn't a feature — make the disposition legible
+
+The economy-of-force Warlord existed in the server for a while before it *felt* real — because the player
+couldn't see it. The mechanic only landed once two cheap views shipped: a **minimap** that colour-codes every
+unit by its strategic role (you watch the orange hunting party converge before it arrives) and a **HUD line**
+naming the commander's current plan and your active order. The rule: a system that reasons off-screen reads as
+*nothing* until you render its state. And the corollary that keeps it honest — the minimap renders the **same
+synced state** the game already owns; it's a second *view*, never a second *truth*. Spend the small UI budget
+to make the AI's intent visible, or all the clever read→pick→execute underneath is invisible to the one person
+it's for.
+
+→ `patterns/game/minimap/` · `patterns/game/html-hud/` · `patterns/ai/closed-set-commander/`
+
 ---
 
 **The through-line:** every one of these is a way of keeping a fast build *honest* — provable, owned,

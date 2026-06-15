@@ -188,6 +188,19 @@ Where Warlord does it: `server/src/world/terrain.ts` (`generateOverworld` — no
 and `terrain.test.ts` (variety + the across-seeds reachability flood-fill). Pairs with
 `patterns/game/world-areas/` (the portals it guarantees reachable).
 
+### Biome sections — a size-relative grid that drives terrain AND spawning
+
+To give one big noise-field *regions* (forest, marsh, mountains, an open battle-plain in the middle), lay a
+small **section grid** over it — a 3×3 of named cells, each tagged with a biome — and make every cell
+**size-relative** (`cell = worldSize / 3`), so it auto-scales when you grow the world (we grew Warlord's
+overworld 1.5× by editing *one* size constant — sections, spawn, and portals all followed). The biome at a
+tile is just which section it falls in; the noise is then thresholded **per biome** (plains: almost all grass;
+mountains: lots of rock) so each region reads distinct while staying one generator. The same grid does
+double duty for **spawning**: "the garrison holds the centre plains," "companies stand at the plains *edges*"
+— `sectionAt(x,y)` and the plains rect drive placement, so the *map structure* and the *force structure*
+share one source of truth. (Warlord: `server/src/world/sections.ts` — `buildSections` / `biomeAtCell` /
+`sectionAt`; consumed by `terrain.ts` and the spawn director.)
+
 ## Related
 
 - This maps to the companion's **algorithm reference**: the graph / spanning-tree (randomized Kruskal) and

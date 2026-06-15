@@ -78,12 +78,20 @@ destinations:
 | Allies / squad / formations | ally, gang, squad, follower, companion, formation, column, wedge, surround, command a group | `patterns/game/squad-units/` |
 | Projectiles / ranged attacks | projectile, arrow, throw, bullet, fireball, shoot, ranged, friendly fire, side | `patterns/game/projectiles/` |
 | Spawn enemies / keep the world full | spawn, spawner, off-screen, population cap, waves, enemy gangs, respawn enemies | `patterns/game/spawn-director/` |
+| Units stuck on terrain / pathfinding | pathfinding, A*, stuck on walls, navigate, route around, follow me, abandoned, navmesh | `patterns/game/pathfinding/` |
+| AI commander / boss brain / smart enemy | AI commander, boss AI, enemy general, picks a tactic, reads my formation, NPC director, counter | `patterns/ai/closed-set-commander/` + `recipes/add-an-ai-commander.md` |
+| Morale / surrender / recruit / convert | morale, surrender, rout, flee, give up, recruit, convert enemies, join my army, stance, prisoner, defect | `patterns/game/squad-units/` + `reference/enemy-ai-as-geometry.md` (commander layer) |
+| Difficulty scaling / force levels / unit hierarchy | difficulty, too hard, getting crushed, scale with the player, force levels, platoon, company, battalion, echelon, threat, multiplayer scaling | `patterns/game/echelon-spawning/` + `recipes/command-an-army.md` |
+| Player tactical orders / maneuvers | maneuver, tactical order, command the gang, flank, circle, scramble, charge, retreat order | `patterns/game/gang-maneuvers/` |
+| Minimap / war-map / strategic UI | minimap, mini-map, war map, radar, overview map, see the enemy disposition, strategic UI, legible AI | `patterns/game/minimap/` |
+| Leveling / progression / army XP | leveling, level up, progression, XP, experience, ranks, veterancy, promote, tiers, train my army | `reference/progression-systems.md` |
+| Build the whole squad-tactics / army layer | command an army, squad tactics, army game, build the tactics layer, two-sided battle | `recipes/command-an-army.md` |
 | Title / pause / menus / screens | title screen, start screen, pause, menu, inventory, character screen, options, chat overlay | `patterns/game/screen-stack/` |
 | File/sort assets | sort my assets, I added sprites, images, fonts, sounds, where do assets go | `recipes/manage-assets.md` + `scaffold/sort-assets.sh` |
 | App entry / error handling | server setup, error handler, 404, middleware order | `patterns/backend/hono-app-setup/` |
 | Validate env / CORS / logging | env validation, CORS, structured logging, pino | `snippets/backend/{env,cors,logger}.ts` |
 | An algorithm (pathfinding, top-N…) | pathfinding, shortest path, sort, search, data structure, procedural | `reference/typescript-examples/SUGGESTIONS.md` (then `adapt.prompt.md`) + `reference/typescript-idioms/` |
-| Add a local-AI feature | Ollama, local model, NPC dialogue, AI picks, classify | `snippets/ai/ollama-client.ts` + `patterns/ai/local-ai-classify/` |
+| Add a local-AI feature | Ollama, local model, NPC dialogue, AI picks, classify, gateway, timeout | `snippets/ai/ollama-client.ts` + `patterns/ai/local-ai-classify/` (the ceiling) + `patterns/ai/closed-set-commander/` (a feature, measured) |
 | Generate API docs | OpenAPI, swagger, document my api | `reference/hono-openapi-notes.md` |
 | Build a feature end-to-end | new collectible, new stat, data-backed feature | `recipes/add-a-resource-end-to-end.md` |
 | The AI breaks the game | invalid action, breaks character, broken JSON, works most of the time | `patterns/ai/local-ai-classify/README.md` → **ceiling** (rule 5) |
@@ -101,7 +109,7 @@ pre-flight checklist. Remember: plain DOM + Tailwind overlay — no React in the
 → `out-of-scope.md` **"Spot the drift early"**.
 
 **Multiplayer / Colyseus / game-world patterns have landed** — `patterns/multiplayer/colyseus-room/` +
-`client-integration/`, `patterns/game/{core-loop,animated-sprite,world-areas,…}`, and the `snippets/game/*`
+`client-integration/`, `patterns/game/{core-loop,animated-sprite,world-areas}` and more, and the `snippets/game/*`
 helpers. For anything they *don't* cover yet, rule 9 (say so, fetch the official docs from `manifest.json`,
 first principles). Don't invent a pattern.
 

@@ -175,10 +175,54 @@ The pitfall is **reaching past geometry too early**. Two flavours:
 - The **mood-FSM** instance is Warlord's `server/src/sim/combat.ts` (`chaseStep`/`fleeStep`/`orbitStep`) +
   the `roam/stalk/lunge/attack/retreat` switch and the cautious/aggressive/desperate mood in its room.
 
+## The commander layer — geometry under one order (Warlord)
+
+Steering and a mood-FSM make one enemy a character. The next altitude makes a *group* one: a **squad** under
+a single **order**, where the order only decides **where each member stands** and the member keeps the same
+per-tick reflexes (chase / attack-in-range) it always had. The order is one of a **closed set of maneuvers**
+(`charge`, `v_formation`, `pincer`, `flank_*`, `turtle`, `feint`, `retreat`), and each maneuver is *still
+geometry* — a pure function of a **basis built from the situation**: `forward = unit(target − squadCentroid)`,
+`right = ⟂forward`, then per-member offsets in that basis (a V trails the leader; a pincer splits to ±`right`;
+turtle rings the centroid). Same trick as one enemy's `chaseStep`, lifted to a formation. The picker that
+*chooses* the maneuver is **read → weighted rules → index into a closed list** — deterministic, no model (and
+the exact spot a model later plugs into, measured: `patterns/ai/closed-set-commander/`).
+
+And the unit can **disobey**: layer a deterministic **morale** value over each soldier (a function of squad
+losses + its own wounds + the odds). When it breaks, the soldier **surrenders** and stops executing the
+order — the agency lives in the unit, *separate* from the commander that issued the maneuver. Routs (a squad
+fracturing under pressure, some fighting on while others yield) fall out for free, with zero AI in the soldier.
+
+→ `patterns/game/squad-units/` (the maneuver geometry) · `patterns/ai/closed-set-commander/`
+(read→pick→execute) · principle #18 (the commander/unit separation).
+
+## A second altitude — the strategic commander (economy of force)
+
+The maneuver picker is *tactical* (what does this engaged squad do?). Above it sits a **strategic** layer:
+how much force to commit, of what kind, and when — a coarse-cadence director that reads your threat and
+fields a *structured* force rather than a swarm. The lessons that made it feel like a thinking general:
+**hold a reserve** (never commit everything), **scale off one factor** (a single `threat` number drives every
+force level, so it grows with you and with extra players for free), and **size↔mobility as a real tradeoff**
+— small fast platoons that chase, slow companies that hold ground, a battalion that crawls from a home base.
+The commander even reads a unit's *echelon* as temperament when it picks a maneuver (a platoon harasses, a
+company grinds). That whole strategic layer is its own pattern: `patterns/game/echelon-spawning/`.
+
+## Prisoners with agency — surrender is a window, not a freeze
+
+The morale/surrender agency (#18) gets richer if a surrendered unit isn't *frozen loot*. Give it a clock: a
+prisoner **drifts toward another friendly band to rejoin** (re-arming), and if you don't **recruit** it within
+a few seconds it **picks its courage back up and rejoins the fight**. Now surrender is a *closing window* — grab
+them fast or they slip away — and you must guard a small **rally-immunity** so a just-re-armed unit doesn't
+flicker surrender↔fight every tick. Same shape as the rest: deterministic agency in the unit, the timer a
+plain server clock, no AI in the soldier.
+
 ## Related
 
+- [`patterns/game/echelon-spawning/`](../patterns/game/echelon-spawning/) — the strategic altitude above:
+  size↔mobility echelons and one factor that drives the whole force.
 - [`patterns/game/entity-fsm/`](../patterns/game/entity-fsm/) — when behaviour needs real modes; geometry
   becomes the sensing layer inside each state.
+- [`patterns/game/pathfinding/`](../patterns/game/pathfinding/) — the graduation when chase-by-geometry snags
+  on terrain: a clear-line-or-route drop-in for `chaseStep`.
 - [`patterns/game/melee-combat/`](../patterns/game/melee-combat/) — the attack the AI *fires* when it reaches
   range (the `attack` state), and which the player interrupts during its windup.
 - [`reference/principles-from-the-build.md`](principles-from-the-build.md) — "prefer deterministic code"

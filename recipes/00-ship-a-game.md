@@ -110,6 +110,9 @@ finish, big enough to hit every stage. Swap in your own game; the stages don't c
 - **How:** the AI gateway route (server-side keys, token budget) + Ollama; ask for JSON
   `{"encounter": "..."}` from a closed list, validate with Zod, **count the misses** —
   `patterns/ai/local-ai-classify/` is the measuring harness, same shape.
+- **For a richer AI feature** (a boss brain / enemy commander that *reads the situation and picks a tactic*),
+  follow `recipes/add-an-ai-commander.md`: ship the **procedural** picker first, then layer the **measured**
+  model over it (`patterns/ai/closed-set-commander/`). Same ceiling, same honesty — just a real feature.
 - **Documentation (automatic):** `docs/ai-feature.md` — the prompt, the legal-action list, **the measured
   invalid-action rate**.
 - **Verify:** it works on the happy path — and the student has logged the runs where the model picked an

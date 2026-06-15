@@ -10,6 +10,94 @@ local copy diverged from upstream, and what should flow back.
 
 <!-- New entries below, newest first. -->
 
+## 2026-06-15 — Harvest #5 from the Warlord build (the army layer: force scaling · player maneuvers · the war-map · army progression)
+
+The squad-tactics layer *above* one smart enemy — the build's Stages 13–26. All additions/extensions (plus one
+pre-existing correction); all should flow upstream.
+
+**New patterns**
+- `patterns/game/echelon-spawning/` — the **echelon hierarchy** (platoon/company/battalion: **size buys power
+  but costs mobility**) and the headline lesson — drive **every** force level off **one `threat` number** that
+  counts all player-side combatants, so it scales with the player *and* with extra players for free
+  (multiplayer-ready). The evolution of `spawn-director` from a body-quota into a force *structure*. README +
+  pure `echelon-spawning.ts` (`ECHELON` config, `unitSize`, `threatLevel`, the four factor-driven counts,
+  `advanceSpeed`, `forceMix` example) + `adapt.prompt.md`.
+- `patterns/game/gang-maneuvers/` — **player-issued tactical orders over a closed set** (scramble/flank/circle/
+  charge): the player-side mirror of the AI commander (validate → timed `{order, until}` → execute), pivoting
+  on **one shared focal target**. README + pure `gang-maneuvers.ts` + `adapt.prompt.md`.
+- `patterns/game/minimap/` — a **canvas war-map** that reads the **same synced state** and colour-codes units
+  by strategic role: the legibility that makes "the AI is reacting to me" readable. README + `minimap.ts`
+  (`drawMinimap`, `BAND_COLORS`) + `adapt.prompt.md`.
+
+**New reference**
+- `reference/progression-systems.md` — **level the whole ARMY, not a hero XP bar**: veterancy earned in combat
+  + a paid (hybrid) promotion + tier bands + tier-gated recruiting, and the size-vs-quality tension it builds
+  (every recruit drops your readiness). Leveling was previously absent from the companion.
+
+**New recipe**
+- `recipes/command-an-army.md` — chains the squad-tactics layer top to bottom: gang formations → player
+  maneuvers → echelon force structure → the commander commits the right echelon → army progression → make it
+  legible. Sits above `recipes/add-an-ai-commander.md`.
+
+**Extended existing**
+- `reference/enemy-ai-as-geometry.md` — added the **strategic altitude** (economy of force + echelons →
+  `echelon-spawning/`) and **prisoners with agency** (surrender as a *closing window*: drift toward a friendly
+  band / re-arm on a timer, with a rally-immunity to stop flicker).
+- `reference/procedural-generation.md` — added **biome sections**: a size-relative grid that drives terrain
+  *and* spawning from one source of truth (grow the world by editing one size constant).
+- `patterns/game/projectiles/README.md` — added **aim with a vector, not a cardinal** (diagonal/any-angle
+  throws from a unit aim vector).
+- `reference/principles-from-the-build.md` — **#20** (one factor drives the force; size buys power but costs
+  mobility), **#21** (the player commands the same closed set as the AI; a group order pivots on one shared
+  target), **#22** (level the army, not a hero — and make growth cost you), **#23** (a strategic system you
+  can't see isn't a feature — make the disposition legible).
+
+**Corrections (stale → current)**
+- `ROUTING.md` — a pre-existing illustrative brace-list example under `patterns/game/` (a curly-brace group
+  ending in an ellipsis) expanded to a bogus path under `sync-check.py`; reworded so the gate passes clean
+  (the named examples all exist).
+
+**Wiring:** ROUTING.md §2 (6 new rows — force scaling, player maneuvers, minimap, leveling, the army recipe);
+`manifest.json` `index.patterns` (+3) + `recipes` (+1) + a new routing entry ("Squad-tactics / army layer",
+principles #20–#23). `sync-check.py` passes.
+
+## 2026-06-14 — Harvest #4 from the Warlord build (pathfinding · the AI commander · morale/agency)
+
+The AI-orchestration arc + the world/scale lessons. All additions/extensions; all should flow upstream.
+
+**New patterns**
+- `patterns/game/pathfinding/` — grid A* as a **clear-line-or-route drop-in** for `chaseStep` (go straight
+  when the line's clear; cached A* only when walled off). Fixes units snagging on terrain / the "abandoned
+  gang" bug. README + pure `pathfind.ts` (binary-heap A*, octile, no corner-cut, nearest-open fallback) +
+  `adapt.prompt.md`.
+- `patterns/ai/closed-set-commander/` — the marquee: **read → pick → execute** over a closed action set. A
+  procedural picker (difficulty-director generalised) ships first; an **optional Ollama call is layered OVER
+  it** — always-legal baseline + async override, Zod-validated against the closed set, **invalid-action rate
+  MEASURED**, falls back. Explicitly the **Free-tier honest-ceiling** version; the governed/constrained
+  version is named as Premium (out-of-scope; rules 4–5). README + pure `picker.ts` (squared-weight sampling +
+  a model-swap sketch) + `adapt.prompt.md`.
+
+**New recipe**
+- `recipes/add-an-ai-commander.md` — chains it: closed action set → execution layer (squad-units +
+  pathfinding) → procedural picker → wire the loop → (optional) the measured model. Stop after the picker and
+  you still have the feature.
+
+**Extended existing**
+- `reference/enemy-ai-as-geometry.md` — new section "The commander layer": squads under one order, **maneuvers
+  as geometry** (a facing-built basis), the read→pick→execute picker, and **morale-driven agency** (a unit can
+  disobey + surrender). Cross-linked to pathfinding.
+- `reference/principles-from-the-build.md` — **#17** (a model is an advisor over an always-legal baseline —
+  measure, don't trust), **#18** (separate the generative commander from the deterministic unit; give the
+  unit agency it can't be ordered out of — morale/surrender → recruit), **#19** (steer until it snags then
+  pathfind; know which costs scale — fold scenery into the TileMap, not one actor per object).
+- `snippets/ai/ollama-client.ts` — hardened with the three things a game server needs: a **timeout**
+  (AbortController), a **`health()`** check (gate the feature / fall back), and **WSL host resolution** (the
+  default-gateway IP for an Ollama on the Windows host). Added `OLLAMA_MODEL`; `model` is now optional. Note:
+  `local-ai-classify` callers still work (they pass `model`).
+
+**Wiring:** ROUTING.md §2 (pathfinding / AI-commander / morale rows + enriched local-AI row); `manifest.json`
+`index.patterns` (2) + `recipes` (1) + one routing entry (AI commander / pathfinding / morale).
+
 ## 2026-06-13 — Harvest #3 from the Warlord build (squad units · projectiles · spawn director)
 
 The ranged + group-combat stages. All additions; all should flow upstream.

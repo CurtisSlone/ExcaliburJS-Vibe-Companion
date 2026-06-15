@@ -34,6 +34,15 @@ Only sync what the client must draw. Position, facing, and `kind` are synced (`P
 keeping them off the wire is cheaper and harder to cheat against. Every projectile also has a **lifetime** so
 a missed shot expires instead of flying forever.
 
+## Aim with a vector, not a cardinal direction
+
+A projectile already moves by a stored velocity — so don't snap throws to up/down/left/right. Spawn it with a
+**unit aim vector** (`vx,vy`) and you get **diagonal/any-angle** shots for free: the hero aims along the way
+they're *moving* (8-way) when moving, else along their facing; an ally/enemy aims the real line to its target
+(`aim = normalize(target − self)`). Keep a cosmetic `dir` string for the sprite if you like (the axe spins, so
+it barely matters), but the *trajectory* is the vector. One small refactor — `spawnProjectile(area, x, y, aim,
+…)` instead of a cardinal `dir` — and every shooter can throw on a diagonal.
+
 ## Files
 
 - `projectiles.ts` — pure helpers: `makeProjMeta` (velocity + side + lifetime for a new shot), `projHits`
